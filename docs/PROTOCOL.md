@@ -146,8 +146,8 @@ Byte 03..56: 18 button slots (3 bytes per slot: [action_code, arg0, arg1])
       * Attack Shark X11 (`MS_4`): Bottom DPI button = `0x0D` (DPI Cycle)
   - Slot 6  (Byte 21): Forward        (0x06)
   - Slot 7  (Byte 24): Backward       (0x05)
-  - Slot 16 (Byte 51): Scroll Up      (0x09)
-  - Slot 17 (Byte 54): Scroll Down    (0x0A)
+  - Slot 16 (Byte 51): Scroll Up / Down (`0x0A` on X6/`MS_1`, `0x09` on X11/`MS_4`)
+  - Slot 17 (Byte 54): Scroll Down / Up (`0x09` on X6/`MS_1`, `0x0A` on X11/`MS_4`)
   Common action codes: 0x01=Disabled, 0x0D=DPI Cycle, 0x0E=DPI+, 0x0F=DPI-
 Byte 57..58: Checksum 16 (Big-Endian 16-bit sum of bytes 3..56 inclusive)
 ```

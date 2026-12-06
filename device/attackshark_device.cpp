@@ -531,13 +531,15 @@ void AttackSharkDevice::buildDefaultButtonMappingReport(MouseModel model, uint8_
         out[12] = 0x0D; // Slot 3:  Single top DPI cycle (MS_3 fallback)
         out[15] = 0x0E; // Slot 4:  Upper top button -> DPI+ (X6 / MS_1)
         out[18] = 0x0F; // Slot 5:  Lower top button -> DPI- (X6 / MS_1)
+        out[51] = 0x0A; // Slot 16: Scroll down (X6 / MS_1 inverted encoder polarity)
+        out[54] = 0x09; // Slot 17: Scroll up (X6 / MS_1 inverted encoder polarity)
     } else {
         out[18] = 0x0D; // Slot 5:  Bottom DPI cycle (X11 / MS_4)
+        out[51] = 0x09; // Slot 16: Scroll up (X11 / MS_4)
+        out[54] = 0x0A; // Slot 17: Scroll down (X11 / MS_4)
     }
     out[21] = 0x06; // Slot 6:  Forward
     out[24] = 0x05; // Slot 7:  Backward
-    out[51] = 0x09; // Slot 16: Scroll up
-    out[54] = 0x0A; // Slot 17: Scroll down
 
     // Bytes 57..58: 16-bit Big-Endian sum of bytes 3..56 inclusive
     uint16_t checksum = 0;
