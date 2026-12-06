@@ -47,6 +47,8 @@ private slots:
     void onBatteryStatusUpdated(const attackshark::BatteryStatus &status);
     void onConnectionModeChanged(bool isWired, const QString &hidrawPath);
     void onHardwareDpiStageChanged(int stageIndex);
+    void onMouseModelDetected(attackshark::MouseModel model);
+    void onSettingsModelChanged();
     void onDeviceDisconnected();
     void updateInfoLabels();
     void onUserSettingChanged(bool immediate = false);
@@ -63,6 +65,7 @@ private:
     attackshark::MouseConfig collectUiConfig() const;
     void applyConfigToUi(const attackshark::MouseConfig &cfg);
     void updateLedColorButton();
+    void updateModelUi();
     void setupTrayIcon();
 
     Ui::atsx11 *ui;

@@ -134,9 +134,13 @@ QList<DeviceInfo> AttackSharkDevice::enumerateDevices(bool allHidDevices)
         info.isWired    = (e.vid == kVendorId && isWiredPid(e.pid));
 
         if (isAttackShark) {
-            info.name = info.isWired
-                ? QStringLiteral("Attack Shark X11 (Wired / Charging)")
-                : QStringLiteral("Attack Shark X11 (2.4G Wireless)");
+            if (info.isWired) {
+                const MouseModel wiredModel = modelFromWiredPid(e.pid);
+                info.name = QStringLiteral("%1 (Wired / Charging)")
+                    .arg(mouseModelDisplayName(wiredModel));
+            } else {
+                info.name = QStringLiteral("Attack Shark X11 / X6 (2.4G Wireless)");
+            }
         } else {
             info.name = e.productName;
         }
@@ -162,19 +166,23 @@ QString AttackSharkDevice::findDefaultDevicePath()
     return {};
 }
 
-QString AttackSharkDevice::resolveConfigHidrawPath(const QString &devicePath, bool *isWiredOut)
+QString AttackSharkDevice::resolveConfigHidrawPath(const QString &devicePath,
+                                                   bool *isWiredOut,
+                                                   uint16_t *pidOut)
 {
     const QList<SysfsHidrawEntry> sysEntries = scanSysfsHidraw();
 
-    // Check if an Attack Shark X11 Wired connection is currently active.
-    // When the USB charging cable is plugged in, the mouse switches to Wired USB mode (1d57:fa61)
+    // Check if an Attack Shark Wired connection is currently active.
+    // When the USB charging cable is plugged in, the mouse switches to Wired USB mode (1d57:fa61/fa55/2055)
     // and stops talking to the 2.4G wireless dongle (1d57:fa60), even if the dongle stays plugged in.
     QString activeWiredHidraw;
+    uint16_t activeWiredPid = 0;
     QString activeWirelessHidraw;
     for (const SysfsHidrawEntry &e : sysEntries) {
         if (e.vid == kVendorId && e.interfaceNumber == kConfigInterface) {
             if (isWiredPid(e.pid) && activeWiredHidraw.isEmpty()) {
                 activeWiredHidraw = e.hidrawNode;
+                activeWiredPid = e.pid;
             } else if (e.pid == kProductIdWireless && activeWirelessHidraw.isEmpty()) {
                 activeWirelessHidraw = e.hidrawNode;
             }
@@ -185,16 +193,20 @@ QString AttackSharkDevice::resolveConfigHidrawPath(const QString &devicePath, bo
     if (devicePath.startsWith(QStringLiteral("/dev/hidraw"))) {
         for (const SysfsHidrawEntry &e : sysEntries) {
             if (e.hidrawNode == devicePath) {
-                // If the user/settings selected an Attack Shark X11 (e.g. wireless dongle),
+                // If the user/settings selected an Attack Shark (e.g. wireless dongle),
                 // but the mouse is currently plugged in via USB cable, prioritize the active wired node!
                 if (isAttackSharkDevice(e.vid, e.pid) && !activeWiredHidraw.isEmpty()) {
                     if (isWiredOut)
                         *isWiredOut = true;
+                    if (pidOut)
+                        *pidOut = activeWiredPid;
                     return activeWiredHidraw;
                 }
                 if (e.interfaceNumber == kConfigInterface) {
                     if (isWiredOut)
                         *isWiredOut = (e.vid == kVendorId && isWiredPid(e.pid));
+                    if (pidOut)
+                        *pidOut = e.pid;
                     return e.hidrawNode;
                 }
                 // Find sibling Interface 2 on the same USB device
@@ -202,6 +214,8 @@ QString AttackSharkDevice::resolveConfigHidrawPath(const QString &devicePath, bo
                     if (sibling.usbDirPath == e.usbDirPath && sibling.interfaceNumber == kConfigInterface) {
                         if (isWiredOut)
                             *isWiredOut = (sibling.vid == kVendorId && isWiredPid(sibling.pid));
+                        if (pidOut)
+                            *pidOut = sibling.pid;
                         return sibling.hidrawNode;
                     }
                 }
@@ -210,19 +224,44 @@ QString AttackSharkDevice::resolveConfigHidrawPath(const QString &devicePath, bo
         }
     }
 
-    // 2. Fallback / auto-priority: Wired Attack Shark X11 first, then 2.4G Wireless Attack Shark X11
+    // 2. Fallback / auto-priority: Wired Attack Shark first, then 2.4G Wireless Attack Shark
     if (!activeWiredHidraw.isEmpty()) {
         if (isWiredOut)
             *isWiredOut = true;
+        if (pidOut)
+            *pidOut = activeWiredPid;
         return activeWiredHidraw;
     }
     if (!activeWirelessHidraw.isEmpty()) {
         if (isWiredOut)
             *isWiredOut = false;
+        if (pidOut)
+            *pidOut = kProductIdWireless;
         return activeWirelessHidraw;
     }
 
     return {};
+}
+
+void AttackSharkDevice::setModelOverride(MouseModel model)
+{
+    m_modelOverride = model;
+}
+
+void AttackSharkDevice::setFallbackModel(MouseModel model)
+{
+    if (m_detectedModel == MouseModel::Unknown && model != MouseModel::Unknown) {
+        m_detectedModel = model;
+    }
+}
+
+void AttackSharkDevice::setDetectedModel(MouseModel model)
+{
+    if (model == MouseModel::Unknown || m_detectedModel == model)
+        return;
+
+    m_detectedModel = model;
+    emit mouseModelDetected(model);
 }
 
 bool AttackSharkDevice::openDevice(const QString &devicePath)
@@ -230,7 +269,8 @@ bool AttackSharkDevice::openDevice(const QString &devicePath)
     closeDevice();
 
     bool wired = false;
-    const QString hidraw = resolveConfigHidrawPath(devicePath, &wired);
+    uint16_t pid = 0;
+    const QString hidraw = resolveConfigHidrawPath(devicePath, &wired, &pid);
     if (hidraw.isEmpty())
         return false;
 
@@ -245,6 +285,10 @@ bool AttackSharkDevice::openDevice(const QString &devicePath)
     m_hidrawPath = hidraw;
     m_fd         = fd;
     m_isWired    = wired;
+
+    if (wired) {
+        setDetectedModel(modelFromWiredPid(pid));
+    }
 
     m_readNotifier = new QSocketNotifier(m_fd, QSocketNotifier::Read, this);
     connect(m_readNotifier, &QSocketNotifier::activated,
@@ -324,10 +368,19 @@ void AttackSharkDevice::onHidrawReadyRead()
 
 void AttackSharkDevice::parseIncomingReport(const uint8_t *buf, ssize_t length)
 {
-    // Attack Shark X11 wireless packet handling on Interface 2:
+    // Detect mouse model from buf[1] in vendor input reports ([0x03, <model_byte>, <cmd>, ...]):
+    // 0x55 = X11, 0x10 / 0x85 = X6
+    if (length >= 2 && buf[0] == 0x03) {
+        const MouseModel detected = modelFromReportByte(buf[1]);
+        if (detected != MouseModel::Unknown) {
+            setDetectedModel(detected);
+        }
+    }
+
+    // Attack Shark wireless/wired packet handling on Interface 2:
     // 1. DPI Stage Switch Notification from physical mouse button:
-    // Signature: [0x03, 0x10, 0x10, <stage 1-based>, 0x00]
-    if (length >= 4 && buf[0] == 0x03 && buf[1] == 0x10 && buf[2] == 0x10) {
+    // Signature: [0x03, <model_byte>, 0x10, <stage 1-based>, 0x00]
+    if (length >= 4 && buf[0] == 0x03 && isKnownModelReportByte(buf[1]) && buf[2] == 0x10) {
         int stage1Based = static_cast<int>(buf[3]);
         if (stage1Based == 0 && length >= 5) {
             stage1Based = static_cast<int>(buf[4]);
@@ -338,19 +391,19 @@ void AttackSharkDevice::parseIncomingReport(const uint8_t *buf, ssize_t length)
     }
 
     // 1b. Command acknowledgement from the firmware:
-    // Signature: [0x03, 0x10, 0x50, <status 0=ok>, <reportId>]
-    if (length >= 5 && buf[0] == 0x03 && buf[1] == 0x10 && buf[2] == 0x50) {
+    // Signature: [0x03, <model_byte>, 0x50, <status 0=ok>, <reportId>]
+    if (length >= 5 && buf[0] == 0x03 && isKnownModelReportByte(buf[1]) && buf[2] == 0x50) {
         emit commandAcknowledged(static_cast<int>(buf[4]), buf[3] == 0x00);
     }
 
     // 2. Battery & Charging status telemetry report:
-    // - Beken 10-step firmware:  [0x03, 0x10, 0x40, <state>, <level 1..10 (0x01..0x0a = 10%..100%)>]
+    // - Beken 10-step firmware:  [0x03, 0x10|0x85, 0x40, <state>, <level 1..10 (0x01..0x0a = 10%..100%)>]
     // - Standard 100-step fw:    [0x03, 0x55, 0x40, <state>, <percentage 0..100 (0x00..0x64)>]
-    if (length >= 5 && buf[0] == 0x03 && buf[2] == 0x40 && (buf[1] == 0x10 || buf[1] == 0x55)) {
+    if (length >= 5 && buf[0] == 0x03 && buf[2] == 0x40 && isKnownModelReportByte(buf[1])) {
         const uint8_t state = buf[3];
         const int raw = static_cast<int>(buf[4]);
         int pct = raw;
-        if (buf[1] == 0x10 && raw <= 10) {
+        if ((buf[1] == 0x10 || buf[1] == 0x85) && raw <= 10) {
             pct = raw * 10;
         }
         pct = std::clamp(pct, 0, 100);
@@ -457,7 +510,7 @@ void AttackSharkDevice::buildPollingReport(PollingRate rate, uint8_t out[9])
     std::memcpy(out, report, sizeof(report));
 }
 
-void AttackSharkDevice::buildDefaultButtonMappingReport(uint8_t out[59])
+void AttackSharkDevice::buildDefaultButtonMappingReport(MouseModel model, uint8_t out[59])
 {
     constexpr int kSlotsStart = 3;
     constexpr int kSlotsEnd = 55;
@@ -471,19 +524,27 @@ void AttackSharkDevice::buildDefaultButtonMappingReport(uint8_t out[59])
     for (int i = kSlotsStart; i < kSlotsEnd; i += kSlotSize)
         out[i] = kDisabledButton;
 
-    out[3]  = 0x02; // Left click
-    out[6]  = 0x03; // Right click
-    out[9]  = 0x04; // Middle click
-    out[18] = 0x0D; // DPI cycle
-    out[21] = 0x06; // Forward
-    out[24] = 0x05; // Backward
-    out[51] = 0x09; // Scroll up
-    out[54] = 0x0A; // Scroll down
+    out[3]  = 0x02; // Slot 0:  Left click
+    out[6]  = 0x03; // Slot 1:  Right click
+    out[9]  = 0x04; // Slot 2:  Middle click
+    if (model == MouseModel::X6) {
+        out[12] = 0x0D; // Slot 3:  Single top DPI cycle (MS_3 fallback)
+        out[15] = 0x0E; // Slot 4:  Upper top button -> DPI+ (X6 / MS_1)
+        out[18] = 0x0F; // Slot 5:  Lower top button -> DPI- (X6 / MS_1)
+    } else {
+        out[18] = 0x0D; // Slot 5:  Bottom DPI cycle (X11 / MS_4)
+    }
+    out[21] = 0x06; // Slot 6:  Forward
+    out[24] = 0x05; // Slot 7:  Backward
+    out[51] = 0x09; // Slot 16: Scroll up
+    out[54] = 0x0A; // Slot 17: Scroll down
 
-    int sum = 0;
-    for (int i = 2; i < 58; ++i)
-        sum += out[i];
-    out[58] = static_cast<uint8_t>((sum - 1) & 0xFF);
+    // Bytes 57..58: 16-bit Big-Endian sum of bytes 3..56 inclusive
+    uint16_t checksum = 0;
+    for (int i = 3; i <= 56; ++i)
+        checksum = static_cast<uint16_t>(checksum + out[i]);
+    out[57] = static_cast<uint8_t>((checksum >> 8) & 0xFF);
+    out[58] = static_cast<uint8_t>(checksum & 0xFF);
 }
 
 void AttackSharkDevice::buildColorAndPowerReport(const MouseConfig &config, uint8_t out[15])
@@ -629,7 +690,7 @@ bool AttackSharkDevice::applyConfiguration(const MouseConfig &config, QString *e
 
     // 4. Restore the default button mapping (Report 0x08); the firmware can lose it after the reports above
     uint8_t buttonReport[59];
-    buildDefaultButtonMappingReport(buttonReport);
+    buildDefaultButtonMappingReport(effectiveModel(), buttonReport);
     if (!sendFeatureReport(buttonReport, sizeof(buttonReport), errorMessage))
         return false;
 

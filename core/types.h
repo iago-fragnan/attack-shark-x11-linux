@@ -12,14 +12,47 @@ constexpr uint16_t kVendorId             = 0x1d57;
 constexpr uint16_t kProductIdWireless    = 0xfa60;
 constexpr uint16_t kProductIdWired       = 0xfa61;
 constexpr uint16_t kProductIdWiredLegacy = 0xfa55;
+constexpr uint16_t kProductIdWiredX6Alt  = 0x2055;
 constexpr int      kConfigInterface      = 2;
 
 constexpr bool isWiredPid(uint16_t pid) {
-    return pid == kProductIdWired || pid == kProductIdWiredLegacy;
+    return pid == kProductIdWired || pid == kProductIdWiredLegacy || pid == kProductIdWiredX6Alt;
 }
 
 constexpr bool isAttackSharkDevice(uint16_t vid, uint16_t pid) {
     return vid == kVendorId && (pid == kProductIdWireless || isWiredPid(pid));
+}
+
+enum class MouseModel : int {
+    Unknown = 0,
+    X11     = 1,
+    X6      = 2
+};
+
+constexpr MouseModel modelFromWiredPid(uint16_t pid) {
+    if (pid == kProductIdWiredLegacy)
+        return MouseModel::X11;
+    if (pid == kProductIdWired || pid == kProductIdWiredX6Alt)
+        return MouseModel::X6;
+    return MouseModel::Unknown;
+}
+
+constexpr MouseModel modelFromReportByte(uint8_t modelByte) {
+    if (modelByte == 0x55)
+        return MouseModel::X11;
+    if (modelByte == 0x10 || modelByte == 0x85)
+        return MouseModel::X6;
+    return MouseModel::Unknown;
+}
+
+constexpr bool isKnownModelReportByte(uint8_t modelByte) {
+    return modelByte == 0x10 || modelByte == 0x55 || modelByte == 0x85;
+}
+
+inline QString mouseModelDisplayName(MouseModel model) {
+    return (model == MouseModel::X6)
+        ? QStringLiteral("Attack Shark X6")
+        : QStringLiteral("Attack Shark X11");
 }
 
 constexpr int kDpiStagesCount = 5;

@@ -12,6 +12,7 @@
 #include <QIcon>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPixmap>
 #include <QSettings>
 #include <QSystemTrayIcon>
 #include <algorithm>
@@ -95,6 +96,8 @@ atsx11::atsx11(QWidget *parent)
             this, &atsx11::onConnectionModeChanged);
     connect(&m_device, &attackshark::AttackSharkDevice::activeDpiStageChanged,
             this, &atsx11::onHardwareDpiStageChanged);
+    connect(&m_device, &attackshark::AttackSharkDevice::mouseModelDetected,
+            this, &atsx11::onMouseModelDetected);
     connect(&m_device, &attackshark::AttackSharkDevice::deviceDisconnected,
             this, &atsx11::onDeviceDisconnected);
 
@@ -386,11 +389,59 @@ void atsx11::onConnectionModeChanged(bool isWired, const QString &hidrawPath)
     }
 }
 
+void atsx11::updateModelUi()
+{
+    const attackshark::MouseModel model = m_device.effectiveModel();
+    const QString modelName = attackshark::mouseModelDisplayName(model);
+    const QString imageRes = (model == attackshark::MouseModel::X6)
+        ? QStringLiteral(":/images/assets/mouse-x6.png")
+        : QStringLiteral(":/images/assets/mouse-2.png");
+
+    QPixmap pixmap(imageRes);
+    if (!pixmap.isNull()) {
+        pixmap = pixmap.scaled(ui->lbl_image->maximumSize(),
+                               Qt::KeepAspectRatio,
+                               Qt::SmoothTransformation);
+        ui->lbl_image->setPixmap(pixmap);
+    }
+
+    setWindowTitle(QStringLiteral("%1 \u2014 Configuration Suite").arg(modelName));
+    ui->grp_deviceOverview->setTitle(QStringLiteral("%1 \u2014 Telemetry").arg(modelName));
+    if (m_trayIcon)
+        m_trayIcon->setToolTip(modelName);
+}
+
+void atsx11::onMouseModelDetected(attackshark::MouseModel model)
+{
+    QSettings qSettings(kSettingsOrg, kSettingsApp);
+    qSettings.setValue(QStringLiteral("lastDetectedModel"), static_cast<int>(model));
+    updateModelUi();
+}
+
+void atsx11::onSettingsModelChanged()
+{
+    const QSettings qSettings(kSettingsOrg, kSettingsApp);
+    const int modelIdx = std::clamp(qSettings.value(QStringLiteral("mouseModelOverride"), 0).toInt(), 0, 2);
+    m_device.setModelOverride(static_cast<attackshark::MouseModel>(modelIdx));
+    updateModelUi();
+
+    if (m_device.isConnected()) {
+        onUserSettingChanged(true);
+    }
+}
+
 void atsx11::loadSettings()
 {
     QSettings qSettings(kSettingsOrg, kSettingsApp);
 
+    const int overrideIdx = std::clamp(qSettings.value(QStringLiteral("mouseModelOverride"), 0).toInt(), 0, 2);
+    m_device.setModelOverride(static_cast<attackshark::MouseModel>(overrideIdx));
+
+    const int lastModelIdx = std::clamp(qSettings.value(QStringLiteral("lastDetectedModel"), 0).toInt(), 0, 2);
+    m_device.setFallbackModel(static_cast<attackshark::MouseModel>(lastModelIdx));
+
     applyConfigToUi(attackshark::profiles::readConfig(qSettings));
+    updateModelUi();
 
     QString devPath = qSettings.value(QStringLiteral("devicePath")).toString();
     const QString resolved = attackshark::AttackSharkDevice::resolveConfigHidrawPath(devPath);
@@ -404,7 +455,7 @@ void atsx11::loadSettings()
         qSettings.setValue(QStringLiteral("devicePath"), devPath);
         connectToDevice(devPath);
     } else {
-        ui->lbl_debug->setText(QStringLiteral("No Attack Shark X11 detected. Click 'Device & Profiles' to select."));
+        ui->lbl_debug->setText(QStringLiteral("No Attack Shark mouse detected. Click 'Device & Profiles' to select."));
     }
 }
 
@@ -572,6 +623,8 @@ void atsx11::on_btn_settings_clicked()
                 this, &atsx11::onSettingsDeviceSelected);
         connect(m_settingsDialog, &settings::minimizeToTrayChanged,
                 this, &atsx11::updateTrayVisibility);
+        connect(m_settingsDialog, &settings::modelOverrideChanged,
+                this, &atsx11::onSettingsModelChanged);
         connect(m_settingsDialog, &settings::profileApplied,
                 this, &atsx11::reloadSettingsUi);
     }

@@ -23,6 +23,7 @@ signals:
     void deviceSelected(const QString &devicePath);
     void profileApplied(const QString &profileName);
     void minimizeToTrayChanged();
+    void modelOverrideChanged();
 
 private slots:
     void on_btn_refresh_clicked();
