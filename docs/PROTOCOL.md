@@ -159,8 +159,8 @@ Sent periodically by the mouse or when the electrical state changes:
 ```
 * `<state>`:
   * `0x01`: **Discharging** (normal battery operation).
-  * `0x02`: **Charging** (connected to the charging cable or dock).
-  * `0x03`: **Fully Charged** (battery at 100% with charging complete).
+  * `0x02`: **Fully Charged** (battery at 100% with charging complete).
+  * `0x03`: **Charging** (connected to the charging dock or USB cable).
 * `<level>`:
   * Scale from `0x00` to `0x0a` (`0`..`10`), representing discrete 10% intervals.
   * Percentage formula: `percentage = level * 10` (e.g., `0x0a` $\rightarrow$ `100%`, `0x08` $\rightarrow$ `80%`).
