@@ -36,6 +36,7 @@ atsx11::atsx11(QWidget *parent)
     setWindowIcon(QIcon(QStringLiteral(":/images/packaging/icons/attackshark-x11.png")));
     ui->btn_settings->setIcon(QIcon(QStringLiteral(":/images/assets/wgear.png")));
     ui->lbl_isCharging->setPixmap(QPixmap());
+    ui->lbl_isCharging->setVisible(false);
 
     m_autoApplyTimer = new QTimer(this);
     m_autoApplyTimer->setSingleShot(true);
@@ -98,7 +99,6 @@ atsx11::atsx11(QWidget *parent)
     connect(&m_device, &attackshark::AttackSharkDevice::deviceDisconnected,
             this, &atsx11::onDeviceDisconnected);
 
-    ui->lbl_batteryinfo->setEnabled(false);
     ui->pbar_batteryinfo->setEnabled(false);
     ui->lbl_isCharging->setEnabled(false);
     ui->btn_apply->setEnabled(false);
@@ -351,9 +351,9 @@ void atsx11::connectToDevice(const QString &devicePath)
 {
     if (!m_device.openDevice(devicePath)) {
         ui->btn_apply->setEnabled(false);
-        ui->lbl_batteryinfo->setEnabled(false);
         ui->pbar_batteryinfo->setEnabled(false);
         ui->lbl_isCharging->setEnabled(false);
+        ui->lbl_isCharging->setVisible(false);
         ui->lbl_debug->setText(
             QStringLiteral("<span style='color:#ff6b6b;'>Device not found or permission denied (%1)</span>")
                 .arg(devicePath));
@@ -361,7 +361,6 @@ void atsx11::connectToDevice(const QString &devicePath)
     }
 
     ui->btn_apply->setEnabled(true);
-    ui->lbl_batteryinfo->setEnabled(true);
     ui->pbar_batteryinfo->setEnabled(true);
 
     const attackshark::BatteryStatus initial = m_device.pollBatteryOnce(300);
@@ -373,7 +372,6 @@ void atsx11::connectToDevice(const QString &devicePath)
 void atsx11::onConnectionModeChanged(bool isWired, const QString &hidrawPath)
 {
     ui->btn_apply->setEnabled(true);
-    ui->lbl_batteryinfo->setEnabled(true);
     ui->pbar_batteryinfo->setEnabled(true);
 
     if (isWired) {
@@ -492,9 +490,11 @@ void atsx11::onBatteryStatusUpdated(const attackshark::BatteryStatus &status)
 
     if (status.isCharging) {
         ui->lbl_isCharging->setEnabled(true);
+        ui->lbl_isCharging->setVisible(true);
         ui->lbl_isCharging->setPixmap(QPixmap(QStringLiteral(":/images/assets/lightning.png")));
     } else {
         ui->lbl_isCharging->setEnabled(false);
+        ui->lbl_isCharging->setVisible(false);
         ui->lbl_isCharging->setPixmap(QPixmap());
     }
 
@@ -502,16 +502,12 @@ void atsx11::onBatteryStatusUpdated(const attackshark::BatteryStatus &status)
         ui->pbar_batteryinfo->setValue(status.percentage);
         if (status.isCharging) {
             ui->pbar_batteryinfo->setFormat(QStringLiteral("%p% (Charging)"));
-            ui->lbl_batteryinfo->setText(
-                QStringLiteral("Charging (%1%)").arg(status.percentage));
             ui->lbl_debug->setText(
                 QStringLiteral("<span style='color:#51cf66;'>Connected (%1) — Charging (%2%)</span>")
                     .arg(m_device.currentHidrawPath())
                     .arg(status.percentage));
         } else {
             ui->pbar_batteryinfo->setFormat(QStringLiteral("%p%"));
-            ui->lbl_batteryinfo->setText(
-                QStringLiteral("Battery (%1%)").arg(status.percentage));
             ui->lbl_debug->setText(
                 QStringLiteral("Connected (%1) — Battery: %2%")
                     .arg(m_device.currentHidrawPath())
@@ -520,23 +516,22 @@ void atsx11::onBatteryStatusUpdated(const attackshark::BatteryStatus &status)
     } else if (status.isCharging) {
         ui->pbar_batteryinfo->setValue(100);
         ui->pbar_batteryinfo->setFormat(QStringLiteral("Charging (USB)"));
-        ui->lbl_batteryinfo->setText(QStringLiteral("Charging via USB \u26A1"));
         ui->lbl_debug->setText(
             QStringLiteral("<span style='color:#51cf66;'>Connected (%1) — Charging via USB</span>")
                 .arg(m_device.currentHidrawPath()));
     } else {
         ui->pbar_batteryinfo->setValue(0);
         ui->pbar_batteryinfo->setFormat(QStringLiteral("Waiting\u2026"));
-        ui->lbl_batteryinfo->setText(QStringLiteral("Battery Status (Waiting\u2026)"));
     }
 }
 
 void atsx11::onDeviceDisconnected()
 {
     ui->btn_apply->setEnabled(false);
-    ui->lbl_batteryinfo->setEnabled(false);
     ui->pbar_batteryinfo->setEnabled(false);
+    ui->pbar_batteryinfo->setFormat(QStringLiteral("Disconnected"));
     ui->lbl_isCharging->setEnabled(false);
+    ui->lbl_isCharging->setVisible(false);
     ui->lbl_debug->setText(QStringLiteral("<span style='color:#ffa94d;'>Device disconnected</span>"));
 }
 

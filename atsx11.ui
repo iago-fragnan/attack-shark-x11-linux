@@ -77,16 +77,12 @@
           </widget>
          </item>
          <item>
-          <widget class="QLabel" name="lbl_batteryinfo">
-           <property name="text">
-            <string>Battery Status</string>
-           </property>
-          </widget>
-         </item>
-         <item>
           <layout class="QHBoxLayout" name="batteryRowLayout">
            <item>
             <widget class="QProgressBar" name="pbar_batteryinfo">
+             <property name="toolTip">
+              <string>Battery level</string>
+             </property>
              <property name="minimum">
               <number>0</number>
              </property>
