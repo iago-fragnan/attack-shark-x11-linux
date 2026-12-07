@@ -7,8 +7,10 @@ Reference document for the USB HID packets of the **Attack Shark X11** (Beken BK
 ## 1. Device Identifiers
 
 * **Vendor ID (VID)**: `0x1D57`
-* **Product ID Wireless (PID)**: `0xFA60`
-* **Product ID Wired/Charging (PID)**: `0xFA61`
+* **Product ID Wireless (PID)**: `0xFA60` (shared across Attack Shark X11 / X6)
+* **Product ID Wired/Charging (PID)**:
+  * `0xFA55`: Attack Shark X11 (Wired)
+  * `0xFA61`, `0x2055`: Attack Shark X6 (Wired)
 * **Target Interface**: `bInterfaceNumber == 2` (Vendor Configuration Interface)
 * **Transport Channel**:
   * Write: USB Feature Report via `ioctl(fd, HIDIOCSFEATURE(len), data)`
@@ -127,13 +129,41 @@ Byte 05..63: 0x00 ... (Zero padding)
 
 ---
 
+### 2.4 Report `0x08`: Button Mapping (59 Bytes)
+
+Sent to configure (or restore) the hardware button mapping table across 18 slots of 3 bytes each:
+
+```
+Byte 00..02: 0x08, 0x3B, 0x01
+Byte 03..56: 18 button slots (3 bytes per slot: [action_code, arg0, arg1])
+  - Slot 0  (Byte 03): Left Click     (0x02)
+  - Slot 1  (Byte 06): Right Click    (0x03)
+  - Slot 2  (Byte 09): Middle Click   (0x04)
+  - Slot 3  (Byte 12): Single top DPI button (`0x0D` DPI Cycle on X6/`MS_3` fallback; unpopulated on X11/`MS_4`)
+  - Slot 4  (Byte 15): Upper top DPI button (`0x0E` DPI+ on X6/`MS_1`; unpopulated on X11/`MS_4`)
+  - Slot 5  (Byte 18): Model-specific button:
+      * Attack Shark X6  (`MS_1`): Lower top button = `0x0F` (DPI-)
+      * Attack Shark X11 (`MS_4`): Bottom DPI button = `0x0D` (DPI Cycle)
+  - Slot 6  (Byte 21): Forward        (0x06)
+  - Slot 7  (Byte 24): Backward       (0x05)
+  - Slot 16 (Byte 51): Scroll Up / Down (`0x0A` on X6/`MS_1`, `0x09` on X11/`MS_4`)
+  - Slot 17 (Byte 54): Scroll Down / Up (`0x09` on X6/`MS_1`, `0x0A` on X11/`MS_4`)
+  Common action codes: 0x01=Disabled, 0x0D=DPI Cycle, 0x0E=DPI+, 0x0F=DPI-
+Byte 57..58: Checksum 16 (Big-Endian 16-bit sum of bytes 3..56 inclusive)
+```
+
+---
+
 ## 3. Asynchronous Input Reports (Mouse $\rightarrow$ Host)
 
 Received by performing an asynchronous `read()` on the `/dev/hidrawX` descriptor.
+All vendor input reports follow `[0x03, <model_byte>, <cmd>, ...]`, where `buf[1]` (`<model_byte>`) identifies the mouse model over the shared `0xFA60` wireless dongle:
+* `0x55`: **Attack Shark X11** (`MS_4`)
+* `0x10` / `0x85`: **Attack Shark X6** (`MS_3` / `MS_1`)
 
 ### 3.1 ACK Response to Host Commands
 ```
-[0x03, 0x10, 0x50, <status>, <report_id>]
+[0x03, <model_byte>, 0x50, <status>, <report_id>]
 ```
 * `<status>`:
   * `0x00`: Success (command accepted and configuration applied).
@@ -145,7 +175,7 @@ Received by performing an asynchronous `read()` on the `/dev/hidrawX` descriptor
 ### 3.2 Physical DPI Button Press Notification
 Sent by the mouse every time the user clicks the hardware DPI button:
 ```
-[0x03, 0x10, 0x10, <stage_1_based>, 0x00]
+[0x03, <model_byte>, 0x10, <stage_1_based>, 0x00]
 ```
 * `<stage_1_based>`: Index of the selected stage (from `1` to `5`).
 * Software index conversion formula: `stageIndex = stage_1_based - 1` (from `0` to `4`).

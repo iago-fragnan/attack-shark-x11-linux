@@ -66,6 +66,9 @@ settings::settings(QWidget *parent)
     ui->chkbox_minimizeTray->setChecked(qSettings.value(QStringLiteral("minimizeToTray"), true).toBool());
     ui->chkbox_autostartup->setChecked(QFile::exists(autostartFilePath()));
 
+    const int modelOverride = std::clamp(qSettings.value(QStringLiteral("mouseModelOverride"), 0).toInt(), 0, 2);
+    ui->cbox_mouseModel->setCurrentIndex(modelOverride);
+
     populateDevices(allDevices);
     populateProfiles();
 
@@ -244,6 +247,7 @@ void settings::on_buttonBox_accepted()
     QSettings qSettings(kSettingsOrg, kSettingsApp);
     qSettings.setValue(QStringLiteral("minimizeToTray"), ui->chkbox_minimizeTray->isChecked());
     qSettings.setValue(QStringLiteral("allDevices"), ui->chbox_alldevices->isChecked());
+    qSettings.setValue(QStringLiteral("mouseModelOverride"), ui->cbox_mouseModel->currentIndex());
 
     const int index = ui->cbox_devices->currentIndex();
     const bool hasDevice = index >= 0 && index < m_devicesConnected.size();
@@ -257,6 +261,7 @@ void settings::on_buttonBox_accepted()
     }
 
     emit minimizeToTrayChanged();
+    emit modelOverrideChanged();
     if (hasDevice)
         emit deviceSelected(m_devicesConnected[index].hidrawPath);
     accept();

@@ -23,7 +23,9 @@ public:
     // Device enumeration & auto-detection
     static QList<DeviceInfo> enumerateDevices(bool allHidDevices = false);
     static QString findDefaultDevicePath();
-    static QString resolveConfigHidrawPath(const QString &devicePath, bool *isWiredOut = nullptr);
+    static QString resolveConfigHidrawPath(const QString &devicePath,
+                                           bool *isWiredOut = nullptr,
+                                           uint16_t *pidOut = nullptr);
 
     // Connect / monitor a specific device path for telemetry (battery/charging)
     bool openDevice(const QString &devicePath);
@@ -32,6 +34,13 @@ public:
     QString currentHidrawPath() const { return m_hidrawPath; }
     bool isConnected() const { return m_fd >= 0; }
     bool isWiredMode() const { return m_isWired; }
+    MouseModel detectedModel() const { return m_detectedModel; }
+    MouseModel modelOverride() const { return m_modelOverride; }
+    MouseModel effectiveModel() const {
+        return m_modelOverride != MouseModel::Unknown ? m_modelOverride : m_detectedModel;
+    }
+    void setModelOverride(MouseModel model);
+    void setFallbackModel(MouseModel model);
 
     // Apply full mouse configuration (DPI & Sensor first, LED/Power/Debounce second, Polling Rate third)
     bool applyConfiguration(const MouseConfig &config, QString *errorMessage = nullptr);
@@ -49,6 +58,7 @@ signals:
     void activeDpiStageChanged(int stageIndex);
     void commandAcknowledged(int reportId, bool ok);
     void connectionModeChanged(bool isWired, const QString &hidrawPath);
+    void mouseModelDetected(attackshark::MouseModel model);
     void deviceDisconnected();
 
 private slots:
@@ -58,9 +68,10 @@ private slots:
 private:
     bool sendFeatureReport(const uint8_t *data, size_t length, QString *errorMessage = nullptr);
     void parseIncomingReport(const uint8_t *buf, ssize_t length);
+    void setDetectedModel(MouseModel model);
 
     static void buildPollingReport(PollingRate rate, uint8_t out[9]);
-    static void buildDefaultButtonMappingReport(uint8_t out[59]);
+    static void buildDefaultButtonMappingReport(MouseModel model, uint8_t out[59]);
     static void buildColorAndPowerReport(const MouseConfig &config, uint8_t out[15]);
     static void buildDpiAndSensorReport(const MouseConfig &config, uint8_t out[56]);
 
@@ -68,6 +79,8 @@ private:
     QString m_hidrawPath;
     int m_fd = -1;
     bool m_isWired = false;
+    MouseModel m_detectedModel = MouseModel::Unknown;
+    MouseModel m_modelOverride = MouseModel::Unknown;
     QSocketNotifier *m_readNotifier = nullptr;
     QTimer *m_hotplugTimer = nullptr;
     BatteryStatus m_lastBattery;
