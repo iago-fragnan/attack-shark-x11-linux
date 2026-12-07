@@ -355,8 +355,14 @@ void AttackSharkDevice::parseIncomingReport(const uint8_t *buf, ssize_t length)
         }
         pct = std::clamp(pct, 0, 100);
 
-        // State: 0x02 = Charging, 0x03 = Fully charged, 0x01 = Discharging
-        const bool charging = m_isWired || (state == 0x02);
+        // State (verified against official AttackShark.exe MS_3 handler @ 0x4967f9):
+        // - 0x01: Discharging (wireless)
+        // - 0x02: Fully charged (100%, charging complete)
+        // - 0x03: Charging (magnetic charging dock in wireless mode or USB cable)
+        const bool charging = m_isWired ? (state != 0x02) : (state == 0x03);
+        if (state == 0x02) {
+            pct = 100;
+        }
 
         if (m_lastBattery.percentage != pct || m_lastBattery.isCharging != charging) {
             m_lastBattery.percentage = pct;
@@ -375,13 +381,13 @@ BatteryStatus AttackSharkDevice::pollBatteryOnce(int timeoutMs)
         return m_lastBattery;
 
     onHidrawReadyRead();
+    if (m_lastBattery.percentage >= 0)
+        return m_lastBattery;
+
     if (m_isWired) {
         m_lastBattery.isCharging = true;
         return m_lastBattery;
     }
-
-    if (m_lastBattery.percentage >= 0)
-        return m_lastBattery;
 
     struct pollfd pfd {};
     pfd.fd     = m_fd;

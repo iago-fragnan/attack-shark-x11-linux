@@ -163,13 +163,17 @@ The battery status report transmitted by the Beken chip has the following struct
 Analyzing the `AttackShark.exe` disassembly at functions `0x00496800` (report handler) and `0x00486210` (percentage interface update):
 
 ```x86asm
-; State analysis (state = buf[3])
-49681b: cmp    ebx, 0x2                ; ebx == 0x02 ? (State: Charging)
-49681e: jne    0x49685f
-496820: call   KillTimer(0x223)        ; Restart animation timer
-496832: push   0xa                     ; Force display to 100% during animation
+; Wired mode (0x496802: [edi+0x3dc] == 1)
+49681b: cmp    ebx, 0x2                ; ebx == 0x02 ? (State: Fully Charged)
+49681e: jne    0x49685f                ; If != 0x02 -> still Charging: show "charging_text" and SetTimer(0x223, 30ms)
+496820: call   KillTimer(0x223)        ; Stop charging animation timer
+496832: push   0xa                     ; Display 100%
 496836: call   0x486210
-49687c: call   SetTimer(0x223, 30ms)   ; Start a 30 ms timer to make the green bar scroll
+
+; Wireless mode (0x496899)
+4968ab: cmp    ebx, 0x3                ; ebx == 0x03 ? (State: Charging on dock)
+4968ae: jne    0x4968e5                ; If != 0x03 -> Discharging: stop timer and display level * 10%
+4968cc: call   SetTimer(0x223, 30ms)   ; Show "charging_text" and start charging bar animation
 
 ; Normal level analysis while discharging (level = buf[4])
 49690d: cmp    esi, 0xa                ; esi = level (0x00..0x0a)
