@@ -10,10 +10,13 @@
 #include <QColorDialog>
 #include <QAction>
 #include <QIcon>
+#include <QListView>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPixmap>
 #include <QSettings>
+#include <QSignalBlocker>
+#include <QStandardItemModel>
 #include <QSystemTrayIcon>
 #include <algorithm>
 #include <limits>
@@ -407,6 +410,36 @@ void atsx11::updateModelUi()
     ui->grp_deviceOverview->setTitle(QStringLiteral("%1 \u2014 Telemetry").arg(modelName));
     if (m_trayIcon)
         m_trayIcon->setToolTip(modelName);
+
+    updateLightingUi();
+}
+
+void atsx11::updateLightingUi()
+{
+    const attackshark::MouseModel model = m_device.effectiveModel();
+    auto *view = qobject_cast<QListView *>(ui->cbox_colormodes->view());
+    auto *items = qobject_cast<QStandardItemModel *>(ui->cbox_colormodes->model());
+
+    for (int i = 0; i < ui->cbox_colormodes->count(); ++i) {
+        const bool supported = attackshark::isColorModeSupported(model, static_cast<attackshark::ColorMode>(i));
+        if (view)
+            view->setRowHidden(i, !supported);
+        if (items)
+            items->item(i)->setEnabled(supported);
+    }
+
+    const auto mode = static_cast<attackshark::ColorMode>(ui->cbox_colormodes->currentIndex());
+    if (!attackshark::isColorModeSupported(model, mode)) {
+        const QSignalBlocker blocker(ui->cbox_colormodes);
+        ui->cbox_colormodes->setCurrentIndex(static_cast<int>(attackshark::ColorMode::StaticDpi));
+    }
+
+    const bool hasRgb = attackshark::modelHasRgbStrip(model);
+    ui->lbl_ledColor->setVisible(hasRgb);
+    ui->btn_ledColor->setVisible(hasRgb);
+
+    updateLedColorButton();
+    updateInfoLabels();
 }
 
 void atsx11::onMouseModelDetected(attackshark::MouseModel model)
@@ -419,7 +452,7 @@ void atsx11::onMouseModelDetected(attackshark::MouseModel model)
 void atsx11::onSettingsModelChanged()
 {
     const QSettings qSettings(kSettingsOrg, kSettingsApp);
-    const int modelIdx = std::clamp(qSettings.value(QStringLiteral("mouseModelOverride"), 0).toInt(), 0, 2);
+    const int modelIdx = std::clamp(qSettings.value(QStringLiteral("mouseModelOverride"), 0).toInt(), 0, attackshark::kMaxMouseModelIndex);
     m_device.setModelOverride(static_cast<attackshark::MouseModel>(modelIdx));
     updateModelUi();
 
@@ -432,10 +465,10 @@ void atsx11::loadSettings()
 {
     QSettings qSettings(kSettingsOrg, kSettingsApp);
 
-    const int overrideIdx = std::clamp(qSettings.value(QStringLiteral("mouseModelOverride"), 0).toInt(), 0, 2);
+    const int overrideIdx = std::clamp(qSettings.value(QStringLiteral("mouseModelOverride"), 0).toInt(), 0, attackshark::kMaxMouseModelIndex);
     m_device.setModelOverride(static_cast<attackshark::MouseModel>(overrideIdx));
 
-    const int lastModelIdx = std::clamp(qSettings.value(QStringLiteral("lastDetectedModel"), 0).toInt(), 0, 2);
+    const int lastModelIdx = std::clamp(qSettings.value(QStringLiteral("lastDetectedModel"), 0).toInt(), 0, attackshark::kMaxMouseModelIndex);
     m_device.setFallbackModel(static_cast<attackshark::MouseModel>(lastModelIdx));
 
     applyConfigToUi(attackshark::profiles::readConfig(qSettings));

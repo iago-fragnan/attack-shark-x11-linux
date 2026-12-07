@@ -7,14 +7,22 @@ Reference document for the USB HID packets of the **Attack Shark X11** (Beken BK
 ## 1. Device Identifiers
 
 * **Vendor ID (VID)**: `0x1D57`
-* **Product ID Wireless (PID)**: `0xFA60` (shared across Attack Shark X11 / X6)
+* **Product ID Wireless (PID)**: `0xFA60` (shared across Attack Shark X11 / X11SE / X6)
 * **Product ID Wired/Charging (PID)**:
-  * `0xFA55`: Attack Shark X11 (Wired)
+  * `0xFA55`: Attack Shark X11 / X11SE (Wired)
   * `0xFA61`, `0x2055`: Attack Shark X6 (Wired)
 * **Target Interface**: `bInterfaceNumber == 2` (Vendor Configuration Interface)
 * **Transport Channel**:
   * Write: USB Feature Report via `ioctl(fd, HIDIOCSFEATURE(len), data)`
   * Notification read: Interrupt Input Report via `read(fd, buf, sizeof(buf))`
+
+### 1.1 X11 vs. X11SE
+
+The X11SE uses the same MCU and PixArt PAW3311 sensor as the X11, and its HID descriptor matches the X11's: the same report IDs and sizes (`0x03` 5 B, `0x04` 56 B, `0x05` 15 B, `0x06` 9 B, `0x08` 59 B, `0x09` 64 B, `0x0C` 10 B, `0xA0` 8 B). All packets in this document apply to it unchanged.
+
+* **Hardware differences**: no magnetic RGB charging dock or RGB strip (59 g vs. 63 g), and an F-Switch scroll encoder instead of TTC.
+* **Report `0x05`**: only drives the internal DPI status LED. The sleep, deep-sleep and debounce fields work as on the X11.
+* **Detection**: the PIDs and model byte (`0x55`) match the X11, so the application can't tell the two apart. Select the X11SE manually in *Device & Profiles → Mouse Model*.
 
 ---
 
