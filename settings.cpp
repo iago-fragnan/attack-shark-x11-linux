@@ -66,7 +66,7 @@ settings::settings(QWidget *parent)
     ui->chkbox_minimizeTray->setChecked(qSettings.value(QStringLiteral("minimizeToTray"), true).toBool());
     ui->chkbox_autostartup->setChecked(QFile::exists(autostartFilePath()));
 
-    const int modelOverride = std::clamp(qSettings.value(QStringLiteral("mouseModelOverride"), 0).toInt(), 0, 2);
+    const int modelOverride = std::clamp(qSettings.value(QStringLiteral("mouseModelOverride"), 0).toInt(), 0, attackshark::kMaxMouseModelIndex);
     ui->cbox_mouseModel->setCurrentIndex(modelOverride);
 
     populateDevices(allDevices);

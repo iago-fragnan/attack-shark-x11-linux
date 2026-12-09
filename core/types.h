@@ -26,8 +26,11 @@ constexpr bool isAttackSharkDevice(uint16_t vid, uint16_t pid) {
 enum class MouseModel : int {
     Unknown = 0,
     X11     = 1,
-    X6      = 2
+    X6      = 2,
+    X11SE   = 3
 };
+
+constexpr int kMaxMouseModelIndex = static_cast<int>(MouseModel::X11SE);
 
 constexpr MouseModel modelFromWiredPid(uint16_t pid) {
     if (pid == kProductIdWiredLegacy)
@@ -50,9 +53,11 @@ constexpr bool isKnownModelReportByte(uint8_t modelByte) {
 }
 
 inline QString mouseModelDisplayName(MouseModel model) {
-    return (model == MouseModel::X6)
-        ? QStringLiteral("Attack Shark X6")
-        : QStringLiteral("Attack Shark X11");
+    switch (model) {
+    case MouseModel::X6:    return QStringLiteral("Attack Shark X6");
+    case MouseModel::X11SE: return QStringLiteral("Attack Shark X11SE");
+    default:                return QStringLiteral("Attack Shark X11");
+    }
 }
 
 constexpr int kDpiStagesCount = 5;
@@ -76,6 +81,17 @@ enum class ColorMode : int {
     StaticDpi      = 5, // 0x50: Static DPI (solid color per active DPI stage)
     BreathingDpi   = 6  // 0x60: Breathing DPI (breathing color per active DPI stage)
 };
+
+constexpr bool modelHasRgbStrip(MouseModel model) {
+    return model != MouseModel::X11SE;
+}
+
+constexpr bool isColorModeSupported(MouseModel model, ColorMode mode) {
+    return modelHasRgbStrip(model)
+        || mode == ColorMode::Disabled
+        || mode == ColorMode::StaticDpi
+        || mode == ColorMode::BreathingDpi;
+}
 
 struct DpiMapEntry {
     int dpi;

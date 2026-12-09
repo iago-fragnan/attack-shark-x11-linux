@@ -136,10 +136,12 @@ QList<DeviceInfo> AttackSharkDevice::enumerateDevices(bool allHidDevices)
         if (isAttackShark) {
             if (info.isWired) {
                 const MouseModel wiredModel = modelFromWiredPid(e.pid);
-                info.name = QStringLiteral("%1 (Wired / Charging)")
-                    .arg(mouseModelDisplayName(wiredModel));
+                const QString wiredName = (wiredModel == MouseModel::X11)
+                    ? QStringLiteral("Attack Shark X11 / X11SE")
+                    : mouseModelDisplayName(wiredModel);
+                info.name = QStringLiteral("%1 (Wired / Charging)").arg(wiredName);
             } else {
-                info.name = QStringLiteral("Attack Shark X11 / X6 (2.4G Wireless)");
+                info.name = QStringLiteral("Attack Shark X11 / X11SE / X6 (2.4G Wireless)");
             }
         } else {
             info.name = e.productName;
@@ -540,9 +542,9 @@ void AttackSharkDevice::buildDefaultButtonMappingReport(MouseModel model, uint8_
         out[51] = 0x0A; // Slot 16: Scroll down (X6 / MS_1 inverted encoder polarity)
         out[54] = 0x09; // Slot 17: Scroll up (X6 / MS_1 inverted encoder polarity)
     } else {
-        out[18] = 0x0D; // Slot 5:  Bottom DPI cycle (X11 / MS_4)
-        out[51] = 0x09; // Slot 16: Scroll up (X11 / MS_4)
-        out[54] = 0x0A; // Slot 17: Scroll down (X11 / MS_4)
+        out[18] = 0x0D; // Slot 5:  Bottom DPI cycle (X11 / X11SE / MS_4)
+        out[51] = 0x09; // Slot 16: Scroll up (X11 / X11SE / MS_4)
+        out[54] = 0x0A; // Slot 17: Scroll down (X11 / X11SE / MS_4)
     }
     out[21] = 0x06; // Slot 6:  Forward
     out[24] = 0x05; // Slot 7:  Backward

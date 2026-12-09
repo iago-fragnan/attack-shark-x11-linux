@@ -66,6 +66,7 @@ private:
     void applyConfigToUi(const attackshark::MouseConfig &cfg);
     void updateLedColorButton();
     void updateModelUi();
+    void updateLightingUi();
     void setupTrayIcon();
 
     Ui::atsx11 *ui;
