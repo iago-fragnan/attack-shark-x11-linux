@@ -49,6 +49,7 @@ private slots:
     void onHardwareDpiStageChanged(int stageIndex);
     void onMouseModelDetected(attackshark::MouseModel model);
     void onSettingsModelChanged();
+    void onDevicePermissionDenied(const QString &hidrawPath);
     void onDeviceDisconnected();
     void updateInfoLabels();
     void onUserSettingChanged(bool immediate = false);
@@ -59,7 +60,9 @@ private slots:
     void sendLowBatteryNotification(int percentage);
 
 private:
-    void connectToDevice(const QString &devicePath);
+    void connectToDevice(const QString &devicePath, bool promptOnPermissionDenied = false);
+    void showUdevPermissionHint(const QString &hidrawPath);
+    void setPermissionDeniedStatus(const QString &hidrawPath);
     void loadSettings();
     void saveSettings();
     attackshark::MouseConfig collectUiConfig() const;
@@ -80,6 +83,8 @@ private:
     int m_lastBatteryAlertLevel = std::numeric_limits<int>::max();
     bool m_isLoadingSettings = false;
     bool m_isHardwareUpdating = false;
+    bool m_permissionHintShown = false;
+    QString m_lastPermissionDeniedPath;
     std::array<QRadioButton *, attackshark::kDpiStagesCount> m_stageRadios {};
     std::array<QSpinBox *, attackshark::kDpiStagesCount> m_stageSpins {};
 };

@@ -55,7 +55,7 @@ install(FILES packaging/attackshark-x11.desktop
 )
 
 install(FILES packaging/icons/attackshark-x11.png
-    DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/512x512/apps
 )
 
 install(FILES packaging/70-attackshark.rules

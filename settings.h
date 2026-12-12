@@ -27,7 +27,7 @@ signals:
 
 private slots:
     void on_btn_refresh_clicked();
-    void on_chbox_alldevices_checkStateChanged(const Qt::CheckState &arg1);
+    void on_chbox_alldevices_toggled(bool checked);
     void on_btn_applyProfilePreset_clicked();
     void on_btn_saveProfile_clicked();
     void on_btn_deleteProfile_clicked();

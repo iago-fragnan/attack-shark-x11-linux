@@ -22,7 +22,7 @@
     - [x] Device selection
     - [x] Auto Startup
 - [x] Low Battery Notification
-- [] Multiple devices
+- [ ] Multiple devices
     - [x] X11/X11se
     - [x] X6
-    - [] ...
+    - [ ] ...

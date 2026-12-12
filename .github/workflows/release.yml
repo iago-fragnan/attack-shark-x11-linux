@@ -1,0 +1,135 @@
+dname: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-appimage:
+    name: Build AppImage (x86_64)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build and Qt6 dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            cmake \
+            ninja-build \
+            curl \
+            ca-certificates \
+            file \
+            qt6-base-dev \
+            qt6-qpa-plugins \
+            qt6-wayland \
+            libgl1-mesa-dev \
+            libxkbcommon-dev
+
+      - name: Configure and build
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build --parallel
+          DESTDIR="$PWD/AppDir" cmake --install build
+
+      - name: Download linuxdeploy and Qt plugin
+        run: |
+          curl -fsSL -o linuxdeploy-x86_64.AppImage \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          curl -fsSL -o linuxdeploy-plugin-qt-x86_64.AppImage \
+            https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x linuxdeploy-x86_64.AppImage linuxdeploy-plugin-qt-x86_64.AppImage
+
+      - name: Bundle AppImage
+        env:
+          QMAKE: /usr/bin/qmake6
+          EXTRA_PLATFORM_PLUGINS: "libqwayland-egl.so;libqwayland-generic.so"
+          EXTRA_QT_MODULES: "waylandcompositor"
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          LDAI_OUTPUT: "attackshark-x11-x86_64.AppImage"
+        run: |
+          ./linuxdeploy-x86_64.AppImage \
+            --appdir AppDir \
+            --plugin qt \
+            --output appimage
+
+      - name: Verify AppImage contents
+        run: |
+          test -x attackshark-x11-x86_64.AppImage
+          ./attackshark-x11-x86_64.AppImage --appimage-extract
+          test -f squashfs-root/usr/bin/attackshark-x11
+          test -f squashfs-root/usr/plugins/platforms/libqxcb.so
+          test -f squashfs-root/usr/plugins/platforms/libqwayland-generic.so
+          test -f squashfs-root/usr/plugins/platforms/libqwayland-egl.so
+          test -d squashfs-root/usr/plugins/wayland-shell-integration
+          test -f squashfs-root/attackshark-x11.desktop
+          test -f squashfs-root/attackshark-x11.png
+          rm -rf squashfs-root
+
+      - name: Upload AppImage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: attackshark-x11-appimage
+          path: attackshark-x11-x86_64.AppImage
+          if-no-files-found: error
+
+  build-deb:
+    name: Build Debian package (amd64)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build and Qt6 dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            cmake \
+            ninja-build \
+            dpkg-dev \
+            qt6-base-dev \
+            libgl1-mesa-dev \
+            libxkbcommon-dev
+
+      - name: Configure, build, and package .deb
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build --parallel
+          cpack --config build/CPackConfig.cmake -G DEB -B dist
+
+      - name: Upload .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: attackshark-x11-deb
+          path: dist/*.deb
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-appimage, build-deb]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Upload release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true

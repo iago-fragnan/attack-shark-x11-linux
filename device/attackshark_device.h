@@ -32,6 +32,9 @@ public:
     void closeDevice();
     QString currentDevicePath() const { return m_devicePath; }
     QString currentHidrawPath() const { return m_hidrawPath; }
+    int lastOpenError() const { return m_lastOpenError; }
+    bool isPermissionDenied() const;
+    QString lastFailedHidrawPath() const { return m_lastFailedHidrawPath; }
     bool isConnected() const { return m_fd >= 0; }
     bool isWiredMode() const { return m_isWired; }
     MouseModel detectedModel() const { return m_detectedModel; }
@@ -59,6 +62,7 @@ signals:
     void commandAcknowledged(int reportId, bool ok);
     void connectionModeChanged(bool isWired, const QString &hidrawPath);
     void mouseModelDetected(attackshark::MouseModel model);
+    void devicePermissionDenied(const QString &hidrawPath);
     void deviceDisconnected();
 
 private slots:
@@ -77,7 +81,9 @@ private:
 
     QString m_devicePath;
     QString m_hidrawPath;
+    QString m_lastFailedHidrawPath;
     int m_fd = -1;
+    int m_lastOpenError = 0;
     bool m_isWired = false;
     MouseModel m_detectedModel = MouseModel::Unknown;
     MouseModel m_modelOverride = MouseModel::Unknown;

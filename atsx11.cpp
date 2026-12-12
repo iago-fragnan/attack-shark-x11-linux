@@ -3,6 +3,8 @@
 #include "settings.h"
 #include "core/profile_store.h"
 
+#include <QApplication>
+#include <QClipboard>
 #include <QCloseEvent>
 #include <QDBusConnection>
 #include <QDBusInterface>
@@ -14,6 +16,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPixmap>
+#include <QPushButton>
 #include <QSettings>
 #include <QSignalBlocker>
 #include <QStandardItemModel>
@@ -29,6 +32,10 @@ constexpr int kLowBatteryThreshold = 20;
 constexpr int kCriticalBatteryThreshold = 5;
 constexpr int kLowBatteryTimeoutMs = 10000;
 constexpr int kNoBatteryAlert = std::numeric_limits<int>::max();
+constexpr auto kUdevInstallCommand =
+    "sudo curl -fsSL https://raw.githubusercontent.com/iago-fragnan/attack-shark-x11-linux/main/packaging/70-attackshark.rules"
+    " -o /etc/udev/rules.d/70-attackshark.rules"
+    " && sudo udevadm control --reload-rules && sudo udevadm trigger";
 } // namespace
 
 atsx11::atsx11(QWidget *parent)
@@ -102,8 +109,14 @@ atsx11::atsx11(QWidget *parent)
             this, &atsx11::onHardwareDpiStageChanged);
     connect(&m_device, &attackshark::AttackSharkDevice::mouseModelDetected,
             this, &atsx11::onMouseModelDetected);
+    connect(&m_device, &attackshark::AttackSharkDevice::devicePermissionDenied,
+            this, &atsx11::onDevicePermissionDenied);
     connect(&m_device, &attackshark::AttackSharkDevice::deviceDisconnected,
             this, &atsx11::onDeviceDisconnected);
+
+    connect(ui->lbl_debug, &QLabel::linkActivated, this, [this]() {
+        showUdevPermissionHint(m_lastPermissionDeniedPath);
+    });
 
     ui->pbar_batteryinfo->setEnabled(false);
     ui->lbl_isCharging->setEnabled(false);
@@ -353,9 +366,74 @@ void atsx11::updateInfoLabels()
                  cfg.rippleControl ? QStringLiteral("On") : QStringLiteral("Off")));
 }
 
-void atsx11::connectToDevice(const QString &devicePath)
+void atsx11::setPermissionDeniedStatus(const QString &hidrawPath)
+{
+    m_lastPermissionDeniedPath = hidrawPath;
+    ui->btn_apply->setEnabled(false);
+    ui->pbar_batteryinfo->setEnabled(false);
+    ui->lbl_isCharging->setEnabled(false);
+    ui->lbl_isCharging->setVisible(false);
+    ui->lbl_debug->setText(
+        QStringLiteral("<span style='color:#ff6b6b;'>Permission denied (%1) — "
+                       "<a href='udev' style='color:#74c0fc;'>Install udev rules</a></span>")
+            .arg(hidrawPath));
+}
+
+void atsx11::showUdevPermissionHint(const QString &hidrawPath)
+{
+    m_permissionHintShown = true;
+    const QString target = hidrawPath.isEmpty() ? QStringLiteral("/dev/hidraw*") : hidrawPath;
+    const QString command = QString::fromLatin1(kUdevInstallCommand);
+
+    QMessageBox box(this);
+    box.setIcon(QMessageBox::Warning);
+    box.setWindowTitle(QStringLiteral("udev Rules Required"));
+    box.setTextFormat(Qt::RichText);
+    box.setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+    box.setText(
+        QStringLiteral("<p>Cannot access <b>%1</b> (permission denied).</p>"
+                       "<p>Run this one-time command in a terminal to install the udev rules, "
+                       "then reconnect your mouse or receiver if needed:</p>"
+                       "<pre>%2</pre>")
+            .arg(target.toHtmlEscaped(), command.toHtmlEscaped()));
+
+    QPushButton *copyButton = box.addButton(QStringLiteral("Copy Command"), QMessageBox::ActionRole);
+    box.addButton(QMessageBox::Ok);
+    box.exec();
+
+    if (box.clickedButton() == copyButton) {
+        if (QClipboard *clipboard = QApplication::clipboard())
+            clipboard->setText(command);
+    }
+}
+
+void atsx11::onDevicePermissionDenied(const QString &hidrawPath)
+{
+    setPermissionDeniedStatus(hidrawPath);
+    if (!m_permissionHintShown && isVisible()) {
+        showUdevPermissionHint(hidrawPath);
+    }
+}
+
+void atsx11::connectToDevice(const QString &devicePath, bool promptOnPermissionDenied)
 {
     if (!m_device.openDevice(devicePath)) {
+        if (m_device.isPermissionDenied()) {
+            const QString failedPath = m_device.lastFailedHidrawPath().isEmpty()
+                ? devicePath
+                : m_device.lastFailedHidrawPath();
+            setPermissionDeniedStatus(failedPath);
+            if (promptOnPermissionDenied) {
+                showUdevPermissionHint(failedPath);
+            } else if (!m_permissionHintShown) {
+                QTimer::singleShot(0, this, [this, failedPath]() {
+                    if (isVisible() && !m_permissionHintShown && m_device.isPermissionDenied())
+                        showUdevPermissionHint(failedPath);
+                });
+            }
+            return;
+        }
+
         ui->btn_apply->setEnabled(false);
         ui->pbar_batteryinfo->setEnabled(false);
         ui->lbl_isCharging->setEnabled(false);
@@ -366,6 +444,7 @@ void atsx11::connectToDevice(const QString &devicePath)
         return;
     }
 
+    m_lastPermissionDeniedPath.clear();
     ui->btn_apply->setEnabled(true);
     ui->pbar_batteryinfo->setEnabled(true);
 
@@ -663,7 +742,7 @@ void atsx11::on_btn_settings_clicked()
 
 void atsx11::onSettingsDeviceSelected(const QString &devicePath)
 {
-    connectToDevice(devicePath);
+    connectToDevice(devicePath, true);
 }
 
 void atsx11::reloadSettingsUi(const QString &profileName)

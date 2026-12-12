@@ -54,7 +54,7 @@
          <string>Device Telemetry</string>
         </property>
         <layout class="QVBoxLayout" name="leftColumnLayout">
-         <item alignment="Qt::AlignmentFlag::AlignHCenter">
+         <item alignment="Qt::AlignHCenter">
           <widget class="QLabel" name="lbl_image">
            <property name="minimumSize">
             <size>
@@ -75,7 +75,7 @@
             <bool>false</bool>
            </property>
            <property name="alignment">
-            <set>Qt::AlignmentFlag::AlignCenter</set>
+            <set>Qt::AlignCenter</set>
            </property>
           </widget>
          </item>
@@ -306,7 +306,7 @@
          <item>
           <spacer name="dpiVerticalSpacer">
            <property name="orientation">
-            <enum>Qt::Orientation::Vertical</enum>
+            <enum>Qt::Vertical</enum>
            </property>
            <property name="sizeHint" stdset="0">
             <size>
@@ -387,7 +387,7 @@
                 <number>8</number>
                </property>
                <property name="orientation">
-                <enum>Qt::Orientation::Horizontal</enum>
+                <enum>Qt::Horizontal</enum>
                </property>
               </widget>
              </item>
@@ -511,7 +511,7 @@
               <number>5</number>
              </property>
              <property name="orientation">
-              <enum>Qt::Orientation::Horizontal</enum>
+              <enum>Qt::Horizontal</enum>
              </property>
             </widget>
            </item>
@@ -534,7 +534,7 @@
               <number>10</number>
              </property>
              <property name="orientation">
-              <enum>Qt::Orientation::Horizontal</enum>
+              <enum>Qt::Horizontal</enum>
              </property>
             </widget>
            </item>
@@ -646,7 +646,7 @@
          <string>Ready</string>
         </property>
         <property name="alignment">
-         <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set>
+         <set>Qt::AlignRight|Qt::AlignVCenter</set>
         </property>
         <property name="wordWrap">
          <bool>true</bool>

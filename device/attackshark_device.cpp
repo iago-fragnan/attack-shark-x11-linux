@@ -1,5 +1,6 @@
 #include "attackshark_device.h"
 
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -266,9 +267,16 @@ void AttackSharkDevice::setDetectedModel(MouseModel model)
     emit mouseModelDetected(model);
 }
 
+bool AttackSharkDevice::isPermissionDenied() const
+{
+    return m_lastOpenError == EACCES || m_lastOpenError == EPERM;
+}
+
 bool AttackSharkDevice::openDevice(const QString &devicePath)
 {
     closeDevice();
+    m_lastOpenError = 0;
+    m_lastFailedHidrawPath.clear();
 
     bool wired = false;
     uint16_t pid = 0;
@@ -278,9 +286,13 @@ bool AttackSharkDevice::openDevice(const QString &devicePath)
 
     int fd = ::open(hidraw.toUtf8().constData(), O_RDWR | O_NONBLOCK);
     if (fd < 0) {
+        const int rdwrErr = errno;
         fd = ::open(hidraw.toUtf8().constData(), O_RDONLY | O_NONBLOCK);
-        if (fd < 0)
+        if (fd < 0) {
+            m_lastOpenError = (errno == EACCES || errno == EPERM) ? errno : rdwrErr;
+            m_lastFailedHidrawPath = hidraw;
             return false;
+        }
     }
 
     m_devicePath = devicePath;
@@ -333,6 +345,8 @@ void AttackSharkDevice::checkHotplugTransition()
     const QString preferredHidraw = resolveConfigHidrawPath(m_devicePath, &preferredWired);
 
     if (preferredHidraw.isEmpty()) {
+        m_lastOpenError = 0;
+        m_lastFailedHidrawPath.clear();
         if (m_fd >= 0) {
             closeDevice();
             emit deviceDisconnected();
@@ -343,8 +357,11 @@ void AttackSharkDevice::checkHotplugTransition()
     // Automatically switch between Wired Charging mode (1d57:fa61) and 2.4G Wireless mode (1d57:fa60)
     // when the user plugs in or unplugs the USB cable
     if (m_fd < 0 || preferredHidraw != m_hidrawPath || preferredWired != m_isWired) {
+        const bool wasPermDenied = isPermissionDenied() && m_lastFailedHidrawPath == preferredHidraw;
         const QString savedPath = m_devicePath;
-        openDevice(savedPath);
+        if (!openDevice(savedPath) && isPermissionDenied() && !wasPermDenied) {
+            emit devicePermissionDenied(m_lastFailedHidrawPath);
+        }
     }
 }
 
@@ -475,8 +492,13 @@ bool AttackSharkDevice::sendFeatureReport(const uint8_t *data, size_t length, QS
         }
         targetFd = ::open(hidraw.toUtf8().constData(), O_RDWR | O_NONBLOCK);
         if (targetFd < 0) {
+            const int openErr = errno;
+            if (openErr == EACCES || openErr == EPERM) {
+                m_lastOpenError = openErr;
+                m_lastFailedHidrawPath = hidraw;
+            }
             if (errorMessage)
-                *errorMessage = QStringLiteral("Cannot open %1: %2").arg(hidraw, QString::fromLocal8Bit(std::strerror(errno)));
+                *errorMessage = QStringLiteral("Cannot open %1: %2").arg(hidraw, QString::fromLocal8Bit(std::strerror(openErr)));
             return false;
         }
         tempOpened = true;

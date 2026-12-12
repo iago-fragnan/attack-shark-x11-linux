@@ -36,11 +36,16 @@ bool setAutostart(bool enabled)
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
         return false;
 
+    const QString appImagePath = qEnvironmentVariable("APPIMAGE");
+    const QString execPath = appImagePath.isEmpty()
+        ? QCoreApplication::applicationFilePath()
+        : appImagePath;
+
     QTextStream(&file)
         << "[Desktop Entry]\n"
         << "Type=Application\n"
         << "Name=Attack Shark X11\n"
-        << "Exec=" << QCoreApplication::applicationFilePath() << " --minimized\n"
+        << "Exec=\"" << execPath << "\" --minimized\n"
         << "Icon=attackshark-x11\n"
         << "Terminal=false\n"
         << "X-GNOME-Autostart-enabled=true\n";
@@ -102,9 +107,9 @@ void settings::on_btn_refresh_clicked()
     populateDevices(ui->chbox_alldevices->isChecked());
 }
 
-void settings::on_chbox_alldevices_checkStateChanged(const Qt::CheckState &arg1)
+void settings::on_chbox_alldevices_toggled(bool checked)
 {
-    populateDevices(arg1 != Qt::Unchecked);
+    populateDevices(checked);
 }
 
 void settings::on_btn_applyProfilePreset_clicked()
