@@ -1,4 +1,4 @@
-dname: Release
+name: Release
 
 on:
   push:
