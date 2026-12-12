@@ -36,30 +36,7 @@ Detailed technical documentation and reverse engineering reports are available i
 - [HID Protocol Reference](docs/PROTOCOL.md): Low-level 64-byte Feature Report layouts, 16-bit Big-Endian checksum calculations, PAW3311 step tables, and asynchronous Input Reports.
 
 ## TODO
-
-- [x] Polling Rate
-- [x] DPI Configuration
-- [x] LED Color Control
-- [x] Apply User-Selected Settings
-- [x] Battery Percentage Monitoring
-- [x] Display Current Applied Settings on Startup
-- [x] Battery Charging Indicator
-- [x] Power Management & Standby Control
-- [x] Key Response Time
-- [x] Ripple Control
-- [x] Angle Snapping
-- [x] Automatic Device Selection
-- [x] Custom window for settings
-    - [ ] Macro Support
-    - [x] Minimize to System Tray
-    - [x] Profiles
-        - [x] Apply
-        - [x] Save
-        - [x] Create
-    - [x] Device selection
-    - [x] Auto Startup
-- [x] Low Battery Notification
-
+[todo.md](TODO.md)
 
 ## Acknowledgements 
 
