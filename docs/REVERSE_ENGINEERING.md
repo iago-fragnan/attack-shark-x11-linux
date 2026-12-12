@@ -3,7 +3,7 @@
 **Target Hardware**: Attack Shark X11 Gaming Mouse (PixArt PAW3311 Sensor / Beken BK2535/BK52832 Controller)  
 **Original Target Software**: `ATTACK SHARK X11 SOFT.exe` (Official Windows Version)  
 **Analysis Environment**: Linux (Distrobox Ubuntu 26.04 LTS on Bazzite / Fedora Atomic host)  
-**Author**: `attack-shark-x11-linux` Project
+**Author**: `attack-shark-linux` Project
 
 ---
 
@@ -148,10 +148,10 @@ In the `AttackShark.exe` binary, the main dispatcher routine at VMA `0x00496710`
 ```
 
 #### Replication in the Linux driver:
-In [`AttackSharkDevice::parseIncomingReport`](file:///var/home/simone/GitHub/attack-shark-x11-linux/device/attackshark_device.cpp#L332-L345), when the bytes `0x03, 0x10, 0x10, stage` arrive:
+In [`AttackSharkDevice::parseIncomingReport`](../device/attackshark_device.cpp#L332-L345), when the bytes `0x03, 0x10, 0x10, stage` arrive:
 1. The 0-based index `stageIndex = stage1Based - 1` is computed.
 2. The Qt signal `activeDpiStageChanged(stageIndex)` is emitted.
-3. In [`atsx11::onHardwareDpiStageChanged`](file:///var/home/simone/GitHub/attack-shark-x11-linux/atsx11.cpp#L195-L215), the radio button for the corresponding stage is checked via software and a notification is shown in the status bar with the actual DPI value.
+3. In [`ats::onHardwareDpiStageChanged`](../ats.cpp#L195-L215), the radio button for the corresponding stage is checked via software and a notification is shown in the status bar with the actual DPI value.
 
 ---
 
@@ -211,7 +211,7 @@ Analysis of the USB behavior reveals a peculiar characteristic of the Attack Sha
 * The wireless dongle remains connected to the PC (`1d57:fa60`), but the mouse stops communicating with it and activates the wired controller with the identifier **`1d57:fa61`**.
 
 ### Hotplugging Architecture in the Linux Driver:
-In [`AttackSharkDevice::checkHotplugTransition`](file:///var/home/simone/GitHub/attack-shark-x11-linux/device/attackshark_device.cpp#L291-L310):
+In [`AttackSharkDevice::checkHotplugTransition`](../device/attackshark_device.cpp#L291-L310):
 1. A periodic timer (`kHotplugCheckIntervalMs = 2000`) scans `/sys/class/hidraw`.
 2. If the wired device `1d57:fa61` is detected, priority is immediately given to the cable, closing the dongle descriptor and attaching to the wired one.
 3. The charging state is forced to `isCharging = true` and the Qt interface updates the indicator to `Battery: %1% (Charging via USB ⚡)`.

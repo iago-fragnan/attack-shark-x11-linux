@@ -1,4 +1,4 @@
-#include "atsx11.h"
+#include "ats.h"
 
 #include <QApplication>
 #include <QColor>
@@ -46,7 +46,7 @@ int main(int argc, char *argv[])
     applyDarkTheme(app);
     app.setQuitOnLastWindowClosed(false);
 
-    atsx11 window;
+    ats window;
     const bool startMinimized = app.arguments().contains(QStringLiteral("--minimized"));
     if (!(startMinimized && window.isMinimizeToTrayEnabled()))
         window.show();

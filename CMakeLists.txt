@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(attackshark-x11 VERSION 2.1.0 LANGUAGES CXX)
+project(attackshark VERSION 2.1.0 LANGUAGES CXX)
 
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
@@ -19,9 +19,9 @@ set(PROJECT_SOURCES
     core/profile_store.cpp
     device/attackshark_device.h
     device/attackshark_device.cpp
-    atsx11.h
-    atsx11.cpp
-    atsx11.ui
+    ats.h
+    ats.cpp
+    ats.ui
     settings.h
     settings.cpp
     settings.ui
@@ -29,32 +29,32 @@ set(PROJECT_SOURCES
 )
 
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
-    qt_add_executable(attackshark-x11
+    qt_add_executable(attackshark
         MANUAL_FINALIZATION
         ${PROJECT_SOURCES}
     )
 else()
-    add_executable(attackshark-x11
+    add_executable(attackshark
         ${PROJECT_SOURCES}
     )
 endif()
 
-target_include_directories(attackshark-x11 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_compile_options(attackshark-x11 PRIVATE -Wall -Wextra -Wpedantic)
-target_link_libraries(attackshark-x11 PRIVATE Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::DBus)
+target_include_directories(attackshark PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(attackshark PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(attackshark PRIVATE Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::DBus)
 
 include(GNUInstallDirs)
-install(TARGETS attackshark-x11
+install(TARGETS attackshark
     BUNDLE DESTINATION .
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
-install(FILES packaging/attackshark-x11.desktop
+install(FILES packaging/attackshark.desktop
     DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
 )
 
-install(FILES packaging/icons/attackshark-x11.png
+install(FILES packaging/icons/attackshark.png
     DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/512x512/apps
 )
 
@@ -63,23 +63,25 @@ install(FILES packaging/70-attackshark.rules
 )
 
 if(QT_VERSION_MAJOR EQUAL 6)
-    qt_finalize_executable(attackshark-x11)
+    qt_finalize_executable(attackshark)
 endif()
 
 # ---------------------------------------------------------------------------
 # Packaging (cpack -G DEB)
 # ---------------------------------------------------------------------------
-set(CPACK_PACKAGE_NAME "attackshark-x11")
-set(CPACK_PACKAGE_VENDOR "Attack Shark X11 Linux contributors")
+set(CPACK_PACKAGE_NAME "attackshark")
+set(CPACK_PACKAGE_VENDOR "Attack Shark Linux contributors")
 set(CPACK_PACKAGE_CONTACT "iago-fragnan")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY
-    "Unofficial configuration utility for the Attack Shark X11 mouse")
+    "Unofficial configuration utility for Attack Shark mice")
 set(CPACK_PACKAGE_HOMEPAGE_URL
-    "https://github.com/iago-fragnan/attack-shark-x11-linux")
+    "https://github.com/iago-fragnan/attack-shark-linux")
 set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
 
-set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Attack Shark X11 Linux contributors")
+set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Attack Shark Linux contributors")
 set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
+set(CPACK_DEBIAN_PACKAGE_REPLACES "attackshark-x11")
+set(CPACK_DEBIAN_PACKAGE_CONFLICTS "attackshark-x11")
 
 # CPack normally asks dpkg for the target architecture, which is unavailable on
 # non-Debian build hosts. Fall back to mapping the build machine's architecture.

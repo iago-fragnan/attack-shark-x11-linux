@@ -1,8 +1,10 @@
 <img height="400" alt="Screenshot demo of the user interface (UI)" src="./assets/ui_demo.png" />
     
-## Attack Shark X11 for Linux
+## Attack Shark for Linux
 
-This software provides configuration support for the [Attack Shark X11](https://attackshark.com/products/attack-shark-x11-wireless-gaming-mouse-charging-dock), allowing users to adjust settings such as polling rate and lighting modes on Linux. It serves as an unofficial alternative to the Windows software and is actively being developed to expand feature support.
+This software provides configuration support for Attack Shark mice, allowing users to adjust settings such as polling rate and lighting modes on Linux. It serves as an unofficial alternative to the Windows software and is actively being developed to expand feature support.
+
+**Supported models:** [X11](https://attackshark.com/products/attack-shark-x11-wireless-gaming-mouse-charging-dock), X11SE and X6.
 
 ## Disclaimer
 This is an independent, community-driven project, not affiliated with or endorsed by Attack Shark, Guangzhou Shijunxingcheng Electronics Technology Co., Ltd., or PixArt Imaging Inc. No original driver source code is used; all communication protocols were independently reverse engineered. All trademarks and product names belong to their respective owners and are used for identification purposes only.
@@ -11,22 +13,22 @@ This is an independent, community-driven project, not affiliated with or endorse
 
 **Build it yourself (Recommended):**
 ```sh
-git clone https://github.com/iago-fragnan/attack-shark-x11-linux.git
-cd attack-shark-x11-linux
+git clone https://github.com/iago-fragnan/attack-shark-linux.git
+cd attack-shark-linux
 cmake -S . -B build
 cmake --build build
-./build/attackshark-x11
+./build/attackshark
 ```
 
 **Arch Linux (AUR):**
 ```sh
-paru -S attackshark-x11 # you can also use yay
+paru -S attackshark # you can also use yay
 ```
 
 **Debian/Ubuntu:**
 ```sh
 # Install dependencies
-sudo dpkg -i attackshark-x11.deb # .deb file from releases
+sudo dpkg -i attackshark.deb # .deb file from releases
 ```
 
 ## Documentation

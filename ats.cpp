@@ -1,5 +1,5 @@
-#include "atsx11.h"
-#include "./ui_atsx11.h"
+#include "ats.h"
+#include "./ui_ats.h"
 #include "settings.h"
 #include "core/profile_store.h"
 
@@ -33,25 +33,25 @@ constexpr int kCriticalBatteryThreshold = 5;
 constexpr int kLowBatteryTimeoutMs = 10000;
 constexpr int kNoBatteryAlert = std::numeric_limits<int>::max();
 constexpr auto kUdevInstallCommand =
-    "sudo curl -fsSL https://raw.githubusercontent.com/iago-fragnan/attack-shark-x11-linux/main/packaging/70-attackshark.rules"
+    "sudo curl -fsSL https://raw.githubusercontent.com/iago-fragnan/attack-shark-linux/main/packaging/70-attackshark.rules"
     " -o /etc/udev/rules.d/70-attackshark.rules"
     " && sudo udevadm control --reload-rules && sudo udevadm trigger";
 } // namespace
 
-atsx11::atsx11(QWidget *parent)
+ats::ats(QWidget *parent)
     : QMainWindow(parent)
-    , ui(new Ui::atsx11)
+    , ui(new Ui::ats)
     , m_device(this)
 {
     ui->setupUi(this);
-    setWindowIcon(QIcon(QStringLiteral(":/images/packaging/icons/attackshark-x11.png")));
+    setWindowIcon(QIcon(QStringLiteral(":/images/packaging/icons/attackshark.png")));
     ui->btn_settings->setIcon(QIcon(QStringLiteral(":/images/assets/wgear.png")));
     ui->lbl_isCharging->setPixmap(QPixmap());
     ui->lbl_isCharging->setVisible(false);
 
     m_autoApplyTimer = new QTimer(this);
     m_autoApplyTimer->setSingleShot(true);
-    connect(m_autoApplyTimer, &QTimer::timeout, this, &atsx11::performAutoApply);
+    connect(m_autoApplyTimer, &QTimer::timeout, this, &ats::performAutoApply);
 
     m_dpiLedRestoreTimer = new QTimer(this);
     m_dpiLedRestoreTimer->setSingleShot(true);
@@ -102,17 +102,17 @@ atsx11::atsx11(QWidget *parent)
     });
 
     connect(&m_device, &attackshark::AttackSharkDevice::batteryStatusChanged,
-            this, &atsx11::onBatteryStatusUpdated);
+            this, &ats::onBatteryStatusUpdated);
     connect(&m_device, &attackshark::AttackSharkDevice::connectionModeChanged,
-            this, &atsx11::onConnectionModeChanged);
+            this, &ats::onConnectionModeChanged);
     connect(&m_device, &attackshark::AttackSharkDevice::activeDpiStageChanged,
-            this, &atsx11::onHardwareDpiStageChanged);
+            this, &ats::onHardwareDpiStageChanged);
     connect(&m_device, &attackshark::AttackSharkDevice::mouseModelDetected,
-            this, &atsx11::onMouseModelDetected);
+            this, &ats::onMouseModelDetected);
     connect(&m_device, &attackshark::AttackSharkDevice::devicePermissionDenied,
-            this, &atsx11::onDevicePermissionDenied);
+            this, &ats::onDevicePermissionDenied);
     connect(&m_device, &attackshark::AttackSharkDevice::deviceDisconnected,
-            this, &atsx11::onDeviceDisconnected);
+            this, &ats::onDeviceDisconnected);
 
     connect(ui->lbl_debug, &QLabel::linkActivated, this, [this]() {
         showUdevPermissionHint(m_lastPermissionDeniedPath);
@@ -126,27 +126,27 @@ atsx11::atsx11(QWidget *parent)
     setupTrayIcon();
 }
 
-atsx11::~atsx11()
+ats::~ats()
 {
     delete ui;
 }
 
-bool atsx11::isMinimizeToTrayEnabled() const
+bool ats::isMinimizeToTrayEnabled() const
 {
     return m_trayIcon && QSettings(kSettingsOrg, kSettingsApp).value(QStringLiteral("minimizeToTray"), true).toBool();
 }
 
-void atsx11::setupTrayIcon()
+void ats::setupTrayIcon()
 {
     if (!QSystemTrayIcon::isSystemTrayAvailable())
         return;
 
     auto *menu = new QMenu(this);
-    menu->addAction(QStringLiteral("Show"), this, &atsx11::showFromTray);
-    menu->addAction(QStringLiteral("Quit"), this, &atsx11::quitApplication);
+    menu->addAction(QStringLiteral("Show"), this, &ats::showFromTray);
+    menu->addAction(QStringLiteral("Quit"), this, &ats::quitApplication);
 
     m_trayIcon = new QSystemTrayIcon(QIcon(QStringLiteral(":/images/assets/ats-icon-white.png")), this);
-    m_trayIcon->setToolTip(QStringLiteral("Attack Shark X11"));
+    m_trayIcon->setToolTip(QStringLiteral("Attack Shark"));
     m_trayIcon->setContextMenu(menu);
     connect(m_trayIcon, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
         if (reason == QSystemTrayIcon::Trigger)
@@ -155,26 +155,26 @@ void atsx11::setupTrayIcon()
     updateTrayVisibility();
 }
 
-void atsx11::updateTrayVisibility()
+void ats::updateTrayVisibility()
 {
     if (m_trayIcon)
         m_trayIcon->setVisible(isMinimizeToTrayEnabled());
 }
 
-void atsx11::showFromTray()
+void ats::showFromTray()
 {
     showNormal();
     raise();
     activateWindow();
 }
 
-void atsx11::quitApplication()
+void ats::quitApplication()
 {
     m_isQuitting = true;
     close();
 }
 
-void atsx11::closeEvent(QCloseEvent *event)
+void ats::closeEvent(QCloseEvent *event)
 {
     saveSettings();
     if (!m_isQuitting && isMinimizeToTrayEnabled()) {
@@ -186,7 +186,7 @@ void atsx11::closeEvent(QCloseEvent *event)
     qApp->quit();
 }
 
-void atsx11::onHardwareDpiStageChanged(int stageIndex)
+void ats::onHardwareDpiStageChanged(int stageIndex)
 {
     if (stageIndex < 0 || stageIndex >= attackshark::kDpiStagesCount)
         return;
@@ -215,7 +215,7 @@ void atsx11::onHardwareDpiStageChanged(int stageIndex)
     }
 }
 
-void atsx11::onUserSettingChanged(bool immediate)
+void ats::onUserSettingChanged(bool immediate)
 {
     if (m_isLoadingSettings || m_isHardwareUpdating)
         return;
@@ -235,7 +235,7 @@ void atsx11::onUserSettingChanged(bool immediate)
     }
 }
 
-void atsx11::performAutoApply()
+void ats::performAutoApply()
 {
     if (m_isLoadingSettings || m_isHardwareUpdating || !m_device.isConnected())
         return;
@@ -256,7 +256,7 @@ void atsx11::performAutoApply()
     }
 }
 
-attackshark::MouseConfig atsx11::collectUiConfig() const
+attackshark::MouseConfig ats::collectUiConfig() const
 {
     attackshark::MouseConfig cfg;
     for (int i = 0; i < attackshark::kDpiStagesCount; ++i) {
@@ -282,7 +282,7 @@ attackshark::MouseConfig atsx11::collectUiConfig() const
     return cfg;
 }
 
-void atsx11::applyConfigToUi(const attackshark::MouseConfig &cfg)
+void ats::applyConfigToUi(const attackshark::MouseConfig &cfg)
 {
     m_isLoadingSettings = true;
 
@@ -315,7 +315,7 @@ void atsx11::applyConfigToUi(const attackshark::MouseConfig &cfg)
     updateInfoLabels();
 }
 
-void atsx11::on_btn_ledColor_clicked()
+void ats::on_btn_ledColor_clicked()
 {
     const QColor chosen = QColorDialog::getColor(m_ledColor, this, tr("Select LED Color"));
     if (chosen.isValid()) {
@@ -325,7 +325,7 @@ void atsx11::on_btn_ledColor_clicked()
     }
 }
 
-void atsx11::updateLedColorButton()
+void ats::updateLedColorButton()
 {
     const auto mode = static_cast<attackshark::ColorMode>(ui->cbox_colormodes->currentIndex());
     const bool supportsColor = (mode == attackshark::ColorMode::Static || mode == attackshark::ColorMode::Breathing);
@@ -351,7 +351,7 @@ void atsx11::updateLedColorButton()
     }
 }
 
-void atsx11::updateInfoLabels()
+void ats::updateInfoLabels()
 {
     const attackshark::MouseConfig cfg = collectUiConfig();
     ui->lbl_activeDpiValue->setText(
@@ -366,7 +366,7 @@ void atsx11::updateInfoLabels()
                  cfg.rippleControl ? QStringLiteral("On") : QStringLiteral("Off")));
 }
 
-void atsx11::setPermissionDeniedStatus(const QString &hidrawPath)
+void ats::setPermissionDeniedStatus(const QString &hidrawPath)
 {
     m_lastPermissionDeniedPath = hidrawPath;
     ui->btn_apply->setEnabled(false);
@@ -379,7 +379,7 @@ void atsx11::setPermissionDeniedStatus(const QString &hidrawPath)
             .arg(hidrawPath));
 }
 
-void atsx11::showUdevPermissionHint(const QString &hidrawPath)
+void ats::showUdevPermissionHint(const QString &hidrawPath)
 {
     m_permissionHintShown = true;
     const QString target = hidrawPath.isEmpty() ? QStringLiteral("/dev/hidraw*") : hidrawPath;
@@ -407,7 +407,7 @@ void atsx11::showUdevPermissionHint(const QString &hidrawPath)
     }
 }
 
-void atsx11::onDevicePermissionDenied(const QString &hidrawPath)
+void ats::onDevicePermissionDenied(const QString &hidrawPath)
 {
     setPermissionDeniedStatus(hidrawPath);
     if (!m_permissionHintShown && isVisible()) {
@@ -415,7 +415,7 @@ void atsx11::onDevicePermissionDenied(const QString &hidrawPath)
     }
 }
 
-void atsx11::connectToDevice(const QString &devicePath, bool promptOnPermissionDenied)
+void ats::connectToDevice(const QString &devicePath, bool promptOnPermissionDenied)
 {
     if (!m_device.openDevice(devicePath)) {
         if (m_device.isPermissionDenied()) {
@@ -454,7 +454,7 @@ void atsx11::connectToDevice(const QString &devicePath, bool promptOnPermissionD
     }
 }
 
-void atsx11::onConnectionModeChanged(bool isWired, const QString &hidrawPath)
+void ats::onConnectionModeChanged(bool isWired, const QString &hidrawPath)
 {
     ui->btn_apply->setEnabled(true);
     ui->pbar_batteryinfo->setEnabled(true);
@@ -469,7 +469,7 @@ void atsx11::onConnectionModeChanged(bool isWired, const QString &hidrawPath)
     }
 }
 
-void atsx11::updateModelUi()
+void ats::updateModelUi()
 {
     const attackshark::MouseModel model = m_device.effectiveModel();
     const QString modelName = attackshark::mouseModelDisplayName(model);
@@ -493,7 +493,7 @@ void atsx11::updateModelUi()
     updateLightingUi();
 }
 
-void atsx11::updateLightingUi()
+void ats::updateLightingUi()
 {
     const attackshark::MouseModel model = m_device.effectiveModel();
     auto *view = qobject_cast<QListView *>(ui->cbox_colormodes->view());
@@ -521,14 +521,14 @@ void atsx11::updateLightingUi()
     updateInfoLabels();
 }
 
-void atsx11::onMouseModelDetected(attackshark::MouseModel model)
+void ats::onMouseModelDetected(attackshark::MouseModel model)
 {
     QSettings qSettings(kSettingsOrg, kSettingsApp);
     qSettings.setValue(QStringLiteral("lastDetectedModel"), static_cast<int>(model));
     updateModelUi();
 }
 
-void atsx11::onSettingsModelChanged()
+void ats::onSettingsModelChanged()
 {
     const QSettings qSettings(kSettingsOrg, kSettingsApp);
     const int modelIdx = std::clamp(qSettings.value(QStringLiteral("mouseModelOverride"), 0).toInt(), 0, attackshark::kMaxMouseModelIndex);
@@ -540,7 +540,7 @@ void atsx11::onSettingsModelChanged()
     }
 }
 
-void atsx11::loadSettings()
+void ats::loadSettings()
 {
     QSettings qSettings(kSettingsOrg, kSettingsApp);
 
@@ -569,14 +569,14 @@ void atsx11::loadSettings()
     }
 }
 
-void atsx11::saveSettings()
+void ats::saveSettings()
 {
     QSettings qSettings(kSettingsOrg, kSettingsApp);
     attackshark::profiles::writeConfig(qSettings, collectUiConfig());
     qSettings.sync();
 }
 
-void atsx11::on_btn_apply_clicked()
+void ats::on_btn_apply_clicked()
 {
     if (!m_device.isConnected()) {
         QMessageBox::warning(this, QStringLiteral("Error"),
@@ -610,7 +610,7 @@ void atsx11::on_btn_apply_clicked()
             .arg(cfg.activeDpiValue()));
 }
 
-void atsx11::sendLowBatteryNotification(int percentage)
+void ats::sendLowBatteryNotification(int percentage)
 {
     const bool isCritical = percentage <= kCriticalBatteryThreshold;
     const QString title = QStringLiteral("Mouse battery at %1%").arg(percentage);
@@ -624,7 +624,7 @@ void atsx11::sendLowBatteryNotification(int percentage)
                                  QDBusConnection::sessionBus());
     if (notifications.isValid()) {
         const QDBusReply<uint> reply = notifications.call(
-            QStringLiteral("Notify"), QStringLiteral("Attack Shark X11"), 0u,
+            QStringLiteral("Notify"), QStringLiteral("Attack Shark"), 0u,
             QStringLiteral("input-mouse"), title, body,
             QStringList(), QVariantMap { { QStringLiteral("urgency"), QVariant::fromValue<uchar>(isCritical ? 2 : 1) } }, timeoutMs);
         if (reply.isValid())
@@ -637,7 +637,7 @@ void atsx11::sendLowBatteryNotification(int percentage)
         QMessageBox::warning(this, title, body);
 }
 
-void atsx11::onBatteryStatusUpdated(const attackshark::BatteryStatus &status)
+void ats::onBatteryStatusUpdated(const attackshark::BatteryStatus &status)
 {
     int alertLevel = kNoBatteryAlert;
     if (!status.isCharging && status.percentage >= 0) {
@@ -688,7 +688,7 @@ void atsx11::onBatteryStatusUpdated(const attackshark::BatteryStatus &status)
     }
 }
 
-void atsx11::onDeviceDisconnected()
+void ats::onDeviceDisconnected()
 {
     ui->btn_apply->setEnabled(false);
     ui->pbar_batteryinfo->setEnabled(false);
@@ -698,7 +698,7 @@ void atsx11::onDeviceDisconnected()
     ui->lbl_debug->setText(QStringLiteral("<span style='color:#ffa94d;'>Device disconnected</span>"));
 }
 
-void atsx11::on_sld_keyresptime_valueChanged(int value)
+void ats::on_sld_keyresptime_valueChanged(int value)
 {
     if (value % 2 != 0) {
         value += 1;
@@ -710,42 +710,42 @@ void atsx11::on_sld_keyresptime_valueChanged(int value)
     onUserSettingChanged(false);
 }
 
-void atsx11::on_sldr_sleeptime_valueChanged(int value)
+void ats::on_sldr_sleeptime_valueChanged(int value)
 {
     ui->lbl_sleepTimerValue->setText(QStringLiteral("Sleep: %1 min").arg(value));
     onUserSettingChanged(false);
 }
 
-void atsx11::on_sldr_deepSleepTime_valueChanged(int value)
+void ats::on_sldr_deepSleepTime_valueChanged(int value)
 {
     ui->lbl_deepsleeptimeValue->setText(QStringLiteral("Deep Sleep: %1 min").arg(value));
     onUserSettingChanged(false);
 }
 
-void atsx11::on_btn_settings_clicked()
+void ats::on_btn_settings_clicked()
 {
     if (!m_settingsDialog) {
         m_settingsDialog = new settings(this);
         connect(m_settingsDialog, &settings::deviceSelected,
-                this, &atsx11::onSettingsDeviceSelected);
+                this, &ats::onSettingsDeviceSelected);
         connect(m_settingsDialog, &settings::minimizeToTrayChanged,
-                this, &atsx11::updateTrayVisibility);
+                this, &ats::updateTrayVisibility);
         connect(m_settingsDialog, &settings::modelOverrideChanged,
-                this, &atsx11::onSettingsModelChanged);
+                this, &ats::onSettingsModelChanged);
         connect(m_settingsDialog, &settings::profileApplied,
-                this, &atsx11::reloadSettingsUi);
+                this, &ats::reloadSettingsUi);
     }
     m_settingsDialog->show();
     m_settingsDialog->raise();
     m_settingsDialog->activateWindow();
 }
 
-void atsx11::onSettingsDeviceSelected(const QString &devicePath)
+void ats::onSettingsDeviceSelected(const QString &devicePath)
 {
     connectToDevice(devicePath, true);
 }
 
-void atsx11::reloadSettingsUi(const QString &profileName)
+void ats::reloadSettingsUi(const QString &profileName)
 {
     loadSettings();
     if (!m_device.isConnected()) {

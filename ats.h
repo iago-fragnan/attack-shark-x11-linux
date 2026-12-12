@@ -1,5 +1,5 @@
-#ifndef ATSX11_H
-#define ATSX11_H
+#ifndef ATS_H
+#define ATS_H
 
 #include "core/types.h"
 #include "device/attackshark_device.h"
@@ -18,17 +18,17 @@ class settings;
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
-class atsx11;
+class ats;
 }
 QT_END_NAMESPACE
 
-class atsx11 : public QMainWindow
+class ats : public QMainWindow
 {
     Q_OBJECT
 
 public:
-    explicit atsx11(QWidget *parent = nullptr);
-    ~atsx11() override;
+    explicit ats(QWidget *parent = nullptr);
+    ~ats() override;
 
     bool isMinimizeToTrayEnabled() const;
 
@@ -72,7 +72,7 @@ private:
     void updateLightingUi();
     void setupTrayIcon();
 
-    Ui::atsx11 *ui;
+    Ui::ats *ui;
     attackshark::AttackSharkDevice m_device;
     settings *m_settingsDialog = nullptr;
     QSystemTrayIcon *m_trayIcon = nullptr;
@@ -89,4 +89,4 @@ private:
     std::array<QSpinBox *, attackshark::kDpiStagesCount> m_stageSpins {};
 };
 
-#endif // ATSX11_H
+#endif // ATS_H

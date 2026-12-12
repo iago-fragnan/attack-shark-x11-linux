@@ -55,7 +55,7 @@ jobs:
           EXTRA_PLATFORM_PLUGINS: "libqwayland-egl.so;libqwayland-generic.so"
           EXTRA_QT_MODULES: "waylandcompositor"
           APPIMAGE_EXTRACT_AND_RUN: "1"
-          LDAI_OUTPUT: "attackshark-x11-x86_64.AppImage"
+          LDAI_OUTPUT: "attackshark-x86_64.AppImage"
         run: |
           ./linuxdeploy-x86_64.AppImage \
             --appdir AppDir \
@@ -64,22 +64,22 @@ jobs:
 
       - name: Verify AppImage contents
         run: |
-          test -x attackshark-x11-x86_64.AppImage
-          ./attackshark-x11-x86_64.AppImage --appimage-extract
-          test -f squashfs-root/usr/bin/attackshark-x11
+          test -x attackshark-x86_64.AppImage
+          ./attackshark-x86_64.AppImage --appimage-extract
+          test -f squashfs-root/usr/bin/attackshark
           test -f squashfs-root/usr/plugins/platforms/libqxcb.so
           test -f squashfs-root/usr/plugins/platforms/libqwayland-generic.so
           test -f squashfs-root/usr/plugins/platforms/libqwayland-egl.so
           test -d squashfs-root/usr/plugins/wayland-shell-integration
-          test -f squashfs-root/attackshark-x11.desktop
-          test -f squashfs-root/attackshark-x11.png
+          test -f squashfs-root/attackshark.desktop
+          test -f squashfs-root/attackshark.png
           rm -rf squashfs-root
 
       - name: Upload AppImage artifact
         uses: actions/upload-artifact@v4
         with:
-          name: attackshark-x11-appimage
-          path: attackshark-x11-x86_64.AppImage
+          name: attackshark-appimage
+          path: attackshark-x86_64.AppImage
           if-no-files-found: error
 
   build-deb:
@@ -112,7 +112,7 @@ jobs:
       - name: Upload .deb artifact
         uses: actions/upload-artifact@v4
         with:
-          name: attackshark-x11-deb
+          name: attackshark-deb
           path: dist/*.deb
           if-no-files-found: error
 

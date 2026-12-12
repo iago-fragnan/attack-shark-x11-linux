@@ -487,7 +487,7 @@ bool AttackSharkDevice::sendFeatureReport(const uint8_t *data, size_t length, QS
             : m_hidrawPath;
         if (hidraw.isEmpty()) {
             if (errorMessage)
-                *errorMessage = QStringLiteral("Attack Shark X11 configuration interface not found.");
+                *errorMessage = QStringLiteral("Attack Shark configuration interface not found.");
             return false;
         }
         targetFd = ::open(hidraw.toUtf8().constData(), O_RDWR | O_NONBLOCK);

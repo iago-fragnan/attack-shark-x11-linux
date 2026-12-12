@@ -19,14 +19,21 @@ constexpr auto kSettingsOrg = "AttackShark";
 constexpr auto kSettingsApp = "X11";
 constexpr int kBuiltinPresetCount = 4;
 
-QString autostartFilePath()
+QString autostartFilePath(const QString &fileName = QStringLiteral("attackshark.desktop"))
 {
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-        + QStringLiteral("/autostart/attackshark-x11.desktop");
+        + QStringLiteral("/autostart/") + fileName;
+}
+
+QString legacyAutostartFilePath()
+{
+    return autostartFilePath(QStringLiteral("attackshark-x11.desktop"));
 }
 
 bool setAutostart(bool enabled)
 {
+    QFile::remove(legacyAutostartFilePath());
+
     const QString path = autostartFilePath();
     if (!enabled)
         return !QFile::exists(path) || QFile::remove(path);
@@ -44,9 +51,9 @@ bool setAutostart(bool enabled)
     QTextStream(&file)
         << "[Desktop Entry]\n"
         << "Type=Application\n"
-        << "Name=Attack Shark X11\n"
+        << "Name=Attack Shark\n"
         << "Exec=\"" << execPath << "\" --minimized\n"
-        << "Icon=attackshark-x11\n"
+        << "Icon=attackshark\n"
         << "Terminal=false\n"
         << "X-GNOME-Autostart-enabled=true\n";
     return true;
@@ -69,7 +76,7 @@ settings::settings(QWidget *parent)
     ui->chbox_alldevices->blockSignals(false);
 
     ui->chkbox_minimizeTray->setChecked(qSettings.value(QStringLiteral("minimizeToTray"), true).toBool());
-    ui->chkbox_autostartup->setChecked(QFile::exists(autostartFilePath()));
+    ui->chkbox_autostartup->setChecked(QFile::exists(autostartFilePath()) || QFile::exists(legacyAutostartFilePath()));
 
     const int modelOverride = std::clamp(qSettings.value(QStringLiteral("mouseModelOverride"), 0).toInt(), 0, attackshark::kMaxMouseModelIndex);
     ui->cbox_mouseModel->setCurrentIndex(modelOverride);

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Attack Shark
+Comment=Custom native control panel for Attack Shark mice
+Exec=attackshark
+Icon=attackshark
+Terminal=false
+Categories=Settings;Utility;
